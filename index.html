@@ -111,7 +111,8 @@ li:last-child{border-bottom:0}
         <div class="muted" style="margin-top:6px">مش لاقي العربية؟ لازم تكون في «Maintenance & Repair» على Asana — كلّم محمد محسن.</div></div>
       <div class="msg" id="xListMsg"></div>
       <div class="card"><h2>آخر مصاريفك</h2><ul id="xMine"><li class="muted">—</li></ul></div>
-      <div class="card" id="xStlC" hidden><h2>🧾 تصفيات عهدتي</h2><div class="muted" id="xBal"></div><ul id="xStl"></ul><div id="xStlD"></div></div>
+      <div class="card" id="xAskC" hidden></div>
+      <div class="card" id="xStlC" hidden><h2>👜 عهدتي وتصفياتي</h2><div class="muted" id="xBal"></div><ul id="xStl"></ul><div id="xStlD"></div></div>
     </div>
     <div id="xForm" hidden style="display:flex;flex-direction:column;gap:12px">
       <div class="top"><h1>مصروف جديد</h1><button class="link" id="xBack">رجوع</button></div>
@@ -528,7 +529,14 @@ $('xPick').onchange = () => { const j = XJOBS.find(x => x.jobNo === $('xPick').v
 // my custody: what I hold now, and every settlement Ibrahim signed with me — tap one to see its lines
 function xStl(m){ const c = $('xStlC'), ul = $('xStl'); ul.textContent = ''; $('xStlD').textContent = ''; if (!m) { c.hidden = true; return; }
   const f = n => Number(n || 0).toLocaleString('en-US'); c.hidden = false;
-  $('xBal').textContent = 'العهدة اللي معاك دلوقتي: ' + f(m.balance) + (m.owed ? ' · الشركة مديونة لك: ' + f(m.owed) : '') + (m.collected ? ' · منها تحصيل من عملاء: ' + f(m.collected) : '');
+  const B = $('xBal'); B.textContent = ''; B.className = '';
+  const g = el('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px;text-align:center';
+  [['استلمت' + (m.lastSettle ? ' من آخر تصفية' : ''), m.sinceGiven], ['صرفت (لسه ماتصفّاش)', m.openTotal], ['معاك دلوقتي', m.balance]].forEach(x => { const d = el('div'); d.style.cssText = 'border:1px solid #e5e1d8;border-radius:10px;padding:8px'; d.append(el('div', x[0], 'muted'), el('b', f(x[1]))); g.append(d); });
+  B.append(g); if (m.owed) B.append(el('div', '💵 الشركة مديونة لك: ' + f(m.owed) + ' (دفعتها من جيبك)', 'muted')); if (m.collected) B.append(el('div', 'منها تحصيل من عملاء: ' + f(m.collected), 'muted'));
+  if (m.open && m.open.length) { const d = document.createElement('details'), sm = document.createElement('summary'); sm.textContent = '📋 صرفت في إيه (' + m.open.length + ' بند لسه ماتصفّوش)'; d.append(sm);
+    const u2 = document.createElement('ul'); m.open.forEach(i => { const l = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b'); a.textContent = i.date.slice(5).split('-').reverse().join('/') + ' · ' + (i.jobNo ? i.jobNo + ' · ' : '') + i.item + (i.from === 'Employee' ? ' (من جيبك)' : ''); v.textContent = f(i.amount); l.append(a, v); u2.append(l); });
+    d.append(u2); B.append(d); }
+  xAsks(m.asks || []);
   if (!m.settles || !m.settles.length) { ul.innerHTML = '<li class="muted">لسه مفيش تصفيات.</li>'; return; }
   m.settles.forEach(x => { const li = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b'); li.style.cursor = 'pointer';
     a.textContent = '📅 ' + x.date.split('-').reverse().join('/') + ' · اعتمدها ' + x.by; v.textContent = f(x.amount); li.append(a, v);
@@ -539,6 +547,15 @@ function xStl(m){ const c = $('xStlC'), ul = $('xStl'); ul.textContent = ''; $('
       if (!r.items.length) ul2.innerHTML = '<li class="muted">مفيش بنود (رجوع / عهدة بس)</li>';
       D.append(ul2); r.extra.forEach(e => D.append(el('div', e.type === 'Return' ? 'رجّعت ' + f(e.amount) : 'استلمت عهدة جديدة ' + f(e.amount), 'muted'))); D.scrollIntoView({ behavior: 'smooth' }); } catch (e) { D.textContent = clean(e.message); } };
     ul.append(li); }); }
+// questions the reviewers asked on my lines — answer right here
+function xAsks(L){ const c = $('xAskC'); c.textContent = ''; c.hidden = !L.length; if (!L.length) return;
+  c.append(el('h2', '❓ أسئلة عليك (' + L.length + ')'));
+  L.forEach(x => { const w = el('div'); w.style.cssText = 'border-top:1px solid #eee;padding:8px 0';
+    w.append(el('b', x.item + ' · ' + Number(x.cost).toLocaleString('en-US') + (x.jobNo ? ' · ' + x.jobNo : '')));
+    const th = el('div', x.q, 'muted'); th.style.whiteSpace = 'pre-line'; w.append(th);
+    const i = document.createElement('input'); i.placeholder = 'اكتب ردك…'; i.style.marginTop = '6px';
+    w.append(i, cbtn('ابعت الرد', 'gold', async () => { if (!i.value.trim()) return; try { const m = await ops('expAnswer', x.id, i.value.trim()); xMine(m); } catch (e) { alert0(clean(e.message)); } })); c.append(w); }); }
+function alert0(t){ const d = $('xListMsg'); if (d) { d.className = 'msg err'; d.textContent = t; } }
 function xMine(m){ xStl(m); const ul = $('xMine'); ul.textContent = '';
   if (!m || !m.list.length) { ul.innerHTML = '<li class="muted">لسه مفيش مصاريف.</li>'; return; }
   m.list.forEach(x => { const li = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b');
