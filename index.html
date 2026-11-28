@@ -519,8 +519,9 @@ async function xLoad(){
 }
 function xJobs(){
   const s = $('xPick'); s.textContent = '';
-  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = XJOBS.length ? 'اختار العربية (' + XJOBS.length + ')' : 'مفيش عربيات في التشغيل دلوقتي'; s.append(o0);
-  XJOBS.slice().sort((a, b) => a.client.localeCompare(b.client)).forEach(j => { const o = document.createElement('option'); o.value = j.jobNo;
+  const OJ = XJOBS.filter(j => j.ops !== false);   // spending: only cars in «Maintenance & Repair»
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = OJ.length ? 'اختار العربية (' + OJ.length + ')' : 'مفيش عربيات في Maintenance & Repair دلوقتي'; s.append(o0);
+  OJ.slice().sort((a, b) => a.client.localeCompare(b.client)).forEach(j => { const o = document.createElement('option'); o.value = j.jobNo;
     o.textContent = j.client + ' — ' + j.car + (j.plate ? ' · ' + j.plate : '') + ' · ' + j.jobNo; s.append(o); });
 }
 $('xPick').onchange = () => { const j = XJOBS.find(x => x.jobNo === $('xPick').value); if (j) xOpen(j); };
@@ -651,7 +652,7 @@ function pFill(){ const t = $('pType'), keep = t.value; t.textContent = '';
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'اختار'; t.append(o0);
   XPETTY.forEach(x => { const o = document.createElement('option'); o.value = x.key; o.textContent = x.label; t.append(o); }); t.value = keep;
   const j = $('pJob'), kj = j.value; j.textContent = ''; const n = document.createElement('option'); n.value = ''; n.textContent = 'لأ — مصروف عام'; j.append(n);
-  XJOBS.forEach(x => { const o = document.createElement('option'); o.value = x.jobNo; o.textContent = x.client + ' — ' + x.car + ' · ' + x.jobNo; j.append(o); }); j.value = kj; }
+  XJOBS.filter(x => x.ops !== false).forEach(x => { const o = document.createElement('option'); o.value = x.jobNo; o.textContent = x.client + ' — ' + x.car + ' · ' + x.jobNo; j.append(o); }); j.value = kj; }
 $('pType').onchange = () => { $('pTextBox').hidden = $('pType').value !== 'other'; };
 $('pSave').onclick = async () => {
   const m = $('pMsg'), err = t => { m.className = 'msg err'; m.textContent = t; };
@@ -830,7 +831,7 @@ function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = 
   j.path.forEach((x, i) => S.append(el('div', CSHORT[x] || x, i < idx ? 'done' : i === idx ? 'cur' : '')));
   const N = $('cjNow'); N.textContent = ''; const n = cNext(j);
   if (n[1]) N.append(cbtn(n[0], '', n[1])); else N.append(el('div', n[0], 'muted'));
-  const a = el('div', null, 'acts'); a.append(cbtn('+ مصروف', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const x = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(x); }));
+  const a = el('div', null, 'acts'); if (j.ops !== false) a.append(cbtn('+ مصروف', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const x = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(x); }));
   if (j.asana) { a.append(cbtn(j.draft ? '📝 كمّل المقايسة (' + j.draft + ')' : j.items.length ? '+ مقايسة إضافية' : '📝 مقايسة', 'ghost', () => cEstOpen(j)));
     const k = j.checks || {}, ck = el('div', null, 'acts'); ck.style.gridTemplateColumns = '1fr 1fr';
     [['Reception', '📥 استلام'], ['Inspection', '🔍 فحص'], ['QC', '✅ مراجعة بعد الإصلاح'], ['Delivery', '🏁 تسليم']].forEach(x => {
@@ -866,7 +867,7 @@ function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = 
   cTrip(j);
   const I = $('cjItems'); I.textContent = ''; $('cjEst').hidden = !j.items.length;
   j.items.forEach(x => { const li = el('li'), a2 = el('span'); a2.append(el('b', x.item + (x.qty > 1 ? ' × ' + x.qty : '')), el('div', x.done ? '✓ اتصرف ' + money(x.done) + (x.cost ? ' من ' + money(x.cost) : '') : 'المقايسة: ' + money(x.cost) + (x.wait ? ' · مستني رد العميل' : ''), 'muted'));
-    li.append(a2); if (!x.done) li.append(cbtn('💸 سجّل', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const jj = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(jj); const it = (jj.items || []).find(y => y.id === x.id); if (it) xEstPick(it); }));
+    li.append(a2); if (!x.done && j.ops !== false) li.append(cbtn('💸 سجّل', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const jj = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(jj); const it = (jj.items || []).find(y => y.id === x.id); if (it) xEstPick(it); }));
     I.append(li); });
   cView('cJob'); }
 async function cRefresh(no, msg){ await cLoad(); cOpen(no); if (msg && CCUR) csay('cjMsg', msg); else if (msg) csay('cMsg', msg); }
