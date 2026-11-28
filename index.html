@@ -111,6 +111,7 @@ li:last-child{border-bottom:0}
         <div class="muted" style="margin-top:6px">مش لاقي العربية؟ لازم تكون في «Maintenance & Repair» على Asana — كلّم محمد محسن.</div></div>
       <div class="msg" id="xListMsg"></div>
       <div class="card"><h2>آخر مصاريفك</h2><ul id="xMine"><li class="muted">—</li></ul></div>
+      <div class="card" id="xStlC" hidden><h2>🧾 تصفيات عهدتي</h2><div class="muted" id="xBal"></div><ul id="xStl"></ul><div id="xStlD"></div></div>
     </div>
     <div id="xForm" hidden style="display:flex;flex-direction:column;gap:12px">
       <div class="top"><h1>مصروف جديد</h1><button class="link" id="xBack">رجوع</button></div>
@@ -523,7 +524,21 @@ function xJobs(){
     o.textContent = j.client + ' — ' + j.car + (j.plate ? ' · ' + j.plate : '') + ' · ' + j.jobNo; s.append(o); });
 }
 $('xPick').onchange = () => { const j = XJOBS.find(x => x.jobNo === $('xPick').value); if (j) xOpen(j); };
-function xMine(m){ const ul = $('xMine'); ul.textContent = '';
+// my custody: what I hold now, and every settlement Ibrahim signed with me — tap one to see its lines
+function xStl(m){ const c = $('xStlC'), ul = $('xStl'); ul.textContent = ''; $('xStlD').textContent = ''; if (!m) { c.hidden = true; return; }
+  const f = n => Number(n || 0).toLocaleString('en-US'); c.hidden = false;
+  $('xBal').textContent = 'العهدة اللي معاك دلوقتي: ' + f(m.balance) + (m.owed ? ' · الشركة مديونة لك: ' + f(m.owed) : '') + (m.collected ? ' · منها تحصيل من عملاء: ' + f(m.collected) : '');
+  if (!m.settles || !m.settles.length) { ul.innerHTML = '<li class="muted">لسه مفيش تصفيات.</li>'; return; }
+  m.settles.forEach(x => { const li = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b'); li.style.cursor = 'pointer';
+    a.textContent = '📅 ' + x.date.split('-').reverse().join('/') + ' · اعتمدها ' + x.by; v.textContent = f(x.amount); li.append(a, v);
+    li.onclick = async () => { const D = $('xStlD'); D.textContent = 'بيحمّل…'; try { const r = await ops('mySettle', x.id); D.textContent = '';
+      D.append(el('h3', 'تصفية ' + r.date.split('-').reverse().join('/') + ' — ' + f(r.total)));
+      const ul2 = document.createElement('ul'); r.items.forEach(i => { const l = document.createElement('li'), s1 = document.createElement('span'), b1 = document.createElement('b');
+        s1.textContent = i.date.slice(5).split('-').reverse().join('/') + ' · ' + (i.jobNo ? i.jobNo + ' · ' : '') + i.item + (i.from === 'Employee' ? ' (من جيبك)' : ''); b1.textContent = f(i.amount); l.append(s1, b1); ul2.append(l); });
+      if (!r.items.length) ul2.innerHTML = '<li class="muted">مفيش بنود (رجوع / عهدة بس)</li>';
+      D.append(ul2); r.extra.forEach(e => D.append(el('div', e.type === 'Return' ? 'رجّعت ' + f(e.amount) : 'استلمت عهدة جديدة ' + f(e.amount), 'muted'))); D.scrollIntoView({ behavior: 'smooth' }); } catch (e) { D.textContent = clean(e.message); } };
+    ul.append(li); }); }
+function xMine(m){ xStl(m); const ul = $('xMine'); ul.textContent = '';
   if (!m || !m.list.length) { ul.innerHTML = '<li class="muted">لسه مفيش مصاريف.</li>'; return; }
   m.list.forEach(x => { const li = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b');
     a.textContent = x.item + ' · ' + x.jobNo + ' · ' + x.date; v.textContent = Number(x.cost).toLocaleString('en-US'); li.append(a, v); ul.append(li); }); }
@@ -550,7 +565,7 @@ function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
     const li = document.createElement('li'); li.style.cssText = 'display:flex;justify-content:space-between;padding:6px 0;border-top:2px solid var(--line);font-weight:700'; li.innerHTML = '<span>الإجمالي (' + r.length + ' بند)</span><span>' + t.toLocaleString('en-US') + '</span>'; L.append(li); })
    .catch(() => { L.innerHTML = '<li class="muted">ما قدرتش أجيب المصاريف — جرّب تاني</li>'; });
   document.querySelectorAll('#xPay button').forEach(b => b.className = ''); $('xFrom').value = ''; $('xPayHint').textContent = ''; xFillSup();
-  const k = $('xJK'); k.textContent = ''; [['parts','🔩 قطع غيار / ورشة / حاجة من مورد']].concat(XJC.map(x => [x.key, ({tip:'💵 ',fuel:'⛽ ',transport:'🚕 ',test:'🧪 ',food:'🍽 '}[x.key]||'') + x.label + (x.internal ? ' (علينا)' : ' (على العميل)')]))
+  const k = $('xJK'); k.textContent = ''; [['parts','🔩 قطع غيار / ورشة / حاجة من مورد']].concat(XJC.map(x => [x.key, ({tip:'💵 ',fuel:'⛽ ',transport:'🚕 ',test:'🧪 ',food:'🍽 ',wash:'🧽 '}[x.key]||'') + x.label + (x.internal ? ' (علينا)' : ' (على العميل)')]))
     .forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; k.append(op); }); k.value = 'parts'; xJKSync(); xView('form'); }
 function xJKSync(){ const quick = $('xJK').value !== 'parts';
   ['xPartsA','xPartsB','xPartsC','xQtyBox','xMore','xAddLine','xTot'].forEach(i => $(i).hidden = quick); $('xEst').hidden = quick || !((XCUR && XCUR.items && XCUR.items.length) || (XCUR && XCUR.budget));
