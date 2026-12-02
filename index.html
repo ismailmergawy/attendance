@@ -525,7 +525,7 @@ function xJobs(){
   const OJ = XJOBS.filter(j => j.ops !== false);   // spending: only cars in «Maintenance & Repair»
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = OJ.length ? 'اختار العربية (' + OJ.length + ')' : 'مفيش عربيات في Maintenance & Repair دلوقتي'; s.append(o0);
   OJ.slice().sort((a, b) => a.client.localeCompare(b.client)).forEach(j => { const o = document.createElement('option'); o.value = j.jobNo;
-    o.textContent = j.client + ' — ' + j.car + (j.plate ? ' · ' + j.plate : '') + ' · ' + j.jobNo; s.append(o); });
+    o.textContent = j.client + ' — ' + j.car + (j.plate ? ' · ' + j.plate : ''); s.append(o); });
 }
 $('xPick').onchange = () => { const j = XJOBS.find(x => x.jobNo === $('xPick').value); if (j) xOpen(j); };
 // my custody: what I hold now, and every settlement Ibrahim signed with me — tap one to see its lines
@@ -536,7 +536,7 @@ function xStl(m){ const c = $('xStlC'), ul = $('xStl'); ul.textContent = ''; $('
   [['استلمت' + (m.lastSettle ? ' من آخر تصفية' : ''), m.sinceGiven], ['صرفت (لسه ماتصفّاش)', m.openTotal], ['معاك دلوقتي', m.balance]].forEach(x => { const d = el('div'); d.style.cssText = 'border:1px solid #e5e1d8;border-radius:10px;padding:8px'; d.append(el('div', x[0], 'muted'), el('b', f(x[1]))); g.append(d); });
   B.append(g); if (m.owed) B.append(el('div', '💵 الشركة مديونة لك: ' + f(m.owed) + ' (دفعتها من جيبك)', 'muted')); if (m.collected) B.append(el('div', 'منها تحصيل من عملاء: ' + f(m.collected), 'muted'));
   if (m.open && m.open.length) { const d = document.createElement('details'), sm = document.createElement('summary'); sm.textContent = '📋 صرفت في إيه (' + m.open.length + ' بند لسه ماتصفّوش)'; d.append(sm);
-    const u2 = document.createElement('ul'); m.open.forEach(i => { const l = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b'); a.textContent = i.date.slice(5).split('-').reverse().join('/') + ' · ' + (i.jobNo ? i.jobNo + ' · ' : '') + i.item + (i.from === 'Employee' ? ' (من جيبك)' : ''); v.textContent = f(i.amount); l.append(a, v); u2.append(l); });
+    const u2 = document.createElement('ul'); m.open.forEach(i => { const l = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b'); a.textContent = i.date.slice(5).split('-').reverse().join('/') + ' · ' + (i.car || i.lbl || i.jobNo ? (i.car || i.lbl || i.jobNo) + ' · ' : '') + i.item + (i.from === 'Employee' ? ' (من جيبك)' : ''); v.textContent = f(i.amount); l.append(a, v); u2.append(l); });
     d.append(u2); B.append(d); }
   xAsks(m.asks || []);
   if (!m.settles || !m.settles.length) { ul.innerHTML = '<li class="muted">لسه مفيش تصفيات.</li>'; return; }
@@ -545,7 +545,7 @@ function xStl(m){ const c = $('xStlC'), ul = $('xStl'); ul.textContent = ''; $('
     li.onclick = async () => { const D = $('xStlD'); D.textContent = 'بيحمّل…'; try { const r = await ops('mySettle', x.id); D.textContent = '';
       D.append(el('h3', 'تصفية ' + r.date.split('-').reverse().join('/') + ' — ' + f(r.total)));
       const ul2 = document.createElement('ul'); r.items.forEach(i => { const l = document.createElement('li'), s1 = document.createElement('span'), b1 = document.createElement('b');
-        s1.textContent = i.date.slice(5).split('-').reverse().join('/') + ' · ' + (i.jobNo ? i.jobNo + ' · ' : '') + i.item + (i.from === 'Employee' ? ' (من جيبك)' : ''); b1.textContent = f(i.amount); l.append(s1, b1); ul2.append(l); });
+        s1.textContent = i.date.slice(5).split('-').reverse().join('/') + ' · ' + (i.car || i.lbl || i.jobNo ? (i.car || i.lbl || i.jobNo) + ' · ' : '') + i.item + (i.from === 'Employee' ? ' (من جيبك)' : ''); b1.textContent = f(i.amount); l.append(s1, b1); ul2.append(l); });
       if (!r.items.length) ul2.innerHTML = '<li class="muted">مفيش بنود (رجوع / عهدة بس)</li>';
       D.append(ul2); r.extra.forEach(e => D.append(el('div', e.type === 'Return' ? 'رجّعت ' + f(e.amount) : 'استلمت عهدة جديدة ' + f(e.amount), 'muted'))); D.scrollIntoView({ behavior: 'smooth' }); } catch (e) { D.textContent = clean(e.message); } };
     ul.append(li); }); }
@@ -553,7 +553,7 @@ function xStl(m){ const c = $('xStlC'), ul = $('xStl'); ul.textContent = ''; $('
 function xAsks(L){ const c = $('xAskC'); c.textContent = ''; c.hidden = !L.length; if (!L.length) return;
   c.append(el('h2', '❓ أسئلة عليك (' + L.length + ')'));
   L.forEach(x => { const w = el('div'); w.style.cssText = 'border-top:1px solid #eee;padding:8px 0';
-    w.append(el('b', x.item + ' · ' + Number(x.cost).toLocaleString('en-US') + (x.jobNo ? ' · ' + x.jobNo : '')));
+    w.append(el('b', x.item + ' · ' + Number(x.cost).toLocaleString('en-US') + (x.lbl || x.jobNo ? ' · ' + (x.lbl || x.jobNo) : '')));
     const th = el('div', x.q, 'muted'); th.style.whiteSpace = 'pre-line'; w.append(th);
     const i = document.createElement('input'); i.placeholder = 'اكتب ردك…'; i.style.marginTop = '6px';
     w.append(i, cbtn('ابعت الرد', 'gold', async () => { if (!i.value.trim()) return; try { const m = await ops('expAnswer', x.id, i.value.trim()); xMine(m); } catch (e) { alert0(clean(e.message)); } })); c.append(w); }); }
@@ -561,14 +561,14 @@ function alert0(t){ const d = $('xListMsg'); if (d) { d.className = 'msg err'; d
 function xMine(m){ xStl(m); const ul = $('xMine'); ul.textContent = '';
   if (!m || !m.list.length) { ul.innerHTML = '<li class="muted">لسه مفيش مصاريف.</li>'; return; }
   m.list.forEach(x => { const li = document.createElement('li'), a = document.createElement('span'), v = document.createElement('b');
-    a.textContent = x.item + ' · ' + x.jobNo + ' · ' + x.date; v.textContent = Number(x.cost).toLocaleString('en-US'); li.append(a, v); ul.append(li); }); }
+    a.textContent = x.item + ' · ' + (x.lbl || x.jobNo) + ' · ' + String(x.date || '').slice(0, 10); v.textContent = Number(x.cost).toLocaleString('en-US'); li.append(a, v); ul.append(li); }); }
 function xFillSup(){ const s = $('xSup'); s.textContent = '';
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'اختار المورد'; s.append(o0);
   XSUPS.forEach(x => { const o = document.createElement('option'); o.value = x.name; o.textContent = x.name + (x.type ? ' — ' + x.type : ''); s.append(o); });
   const on = document.createElement('option'); on.value = '__new'; on.textContent = '+ مورد جديد مش في القائمة'; s.append(on); $('xNew').hidden = true; }
 $('xSup').onchange = () => { $('xNew').hidden = $('xSup').value !== '__new'; };
 function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
-  $('xJob').textContent = j.jobNo + ' — ' + j.client; $('xCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
+  $('xJob').textContent = j.client; $('xCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   ['xItem','xCost','xNoRec','xNote','xNsName','xNsPhone'].forEach(i => $(i).value = ''); $('xQty').value = '1'; $('xCat').value = 'Parts';
   $('xPhoto').value = ''; $('xPrev').hidden = true; $('xMsg').textContent = ''; $('xMore').textContent = ''; $('xScan').textContent = ''; XSCAN = 0; $('xDisc').value = ''; $('xPaid').value = ''; $('xDiscBox').hidden = true; delete $('xItem').dataset.hide; xTot();
   delete $('xItem').dataset.estId; xEstRender(j);
@@ -677,7 +677,7 @@ function pFill(){ const t = $('pType'), keep = t.value; t.textContent = '';
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'اختار'; t.append(o0);
   XPETTY.forEach(x => { const o = document.createElement('option'); o.value = x.key; o.textContent = x.label; t.append(o); }); t.value = keep;
   const j = $('pJob'), kj = j.value; j.textContent = ''; const n = document.createElement('option'); n.value = ''; n.textContent = 'لأ — مصروف عام'; j.append(n);
-  XJOBS.filter(x => x.ops !== false).forEach(x => { const o = document.createElement('option'); o.value = x.jobNo; o.textContent = x.client + ' — ' + x.car + ' · ' + x.jobNo; j.append(o); }); j.value = kj; }
+  XJOBS.filter(x => x.ops !== false).forEach(x => { const o = document.createElement('option'); o.value = x.jobNo; o.textContent = x.client + ' — ' + x.car + (x.plate ? ' · ' + x.plate : ''); j.append(o); }); j.value = kj; }
 $('pType').onchange = () => { $('pTextBox').hidden = $('pType').value !== 'other'; };
 $('pSave').onclick = async () => {
   const m = $('pMsg'), err = t => { m.className = 'msg err'; m.textContent = t; };
@@ -723,7 +723,7 @@ $('xSave').onclick = async () => {
   if (quick) { if (!(Number(cost) > 0)) return err('اكتب المبلغ'); if (!$('xFrom').value) return err('اختار اتدفع إزاي');
     $('xSave').disabled = true; m.className = 'msg'; m.textContent = 'بيحفظ…';
     try { await ops('addExpense', {jobNo: XCUR.jobNo, kind, cost, from: $('xFrom').value, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim()});
-      const no = XCUR.jobNo; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل على ' + no; }
+      const no = XCUR.client + ' — ' + XCUR.car; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل على ' + no; }
     catch(e) { err(clean(e.message)); }
     $('xSave').disabled = false; return; }
   const lines = xLines(); for (let i = 0; i < lines.length; i++) { const L = lines[i], pre = lines.length > 1 ? 'بند ' + (i + 1) + ': ' : '';
@@ -748,7 +748,7 @@ $('xSave').onclick = async () => {
       discount: Number($('xDisc').value) || 0, paid: Number($('xPaid').value) || 0, scanned: XSCAN};
     if (lines.length > 1 || common.discount > 0) await ops('addExpenses', Object.assign({lines}, common));
     else await ops('addExpense', Object.assign({item, cat: $('xCat').value, cost, qty: $('xQty').value, estId: $('xItem').dataset.estId || ''}, common));
-    XFORCE = 0; const no = XCUR.jobNo; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل' + (lines.length > 1 ? ' ' + lines.length + ' بنود' : ' المصروف') + ' على ' + no + ' ونزل على Asana';
+    XFORCE = 0; const no = XCUR.client + ' — ' + XCUR.car; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل' + (lines.length > 1 ? ' ' + lines.length + ' بنود' : ' المصروف') + ' على ' + no + ' ونزل على Asana';
   } catch(e) { const t = clean(e.message); const sm = t.match(/SIMILAR\|(.+)/); if (sm) { XNSF = $('xNsName').value.trim(); err('⚠️ فيه مورد اسمه «' + sm[1] + '» — لو هو نفسه اختاره من قايمة الموردين. لو ده مورد تاني فعلاً دوس «حفظ» تاني'); } else if (/تكرار:/.test(t) && !XFORCE) { XFORCE = 1; err(t + ' — لو ده بند تاني فعلاً دوس «حفظ» تاني'); } else err(t); }
   $('xSave').disabled = false;
 };
@@ -793,7 +793,7 @@ function cNext(j){
   if (j.status === 'Received') return j.type === 'Quick' ? ['مستني الفاتورة من المكتب'] : ['فحص العربية', () => cCheck(j, 'Inspection')];
   if (j.status === 'Inspected') return [j.draft ? 'كمّل المقايسة (' + j.draft + ')' : 'اكتب المقايسة', () => cEstOpen(j)];
   if (j.status === 'Estimate') return ['المقايسة عند إسماعيل / مستنية موافقة العميل'];
-  if (j.status === 'ClientApproved') return ['العميل وافق — ابدأ الشغل', async () => { try { await ops('startWork', j.jobNo); await cRefresh(j.jobNo, 'بدأ الشغل — ' + j.jobNo); } catch(e){ csay('cjMsg', clean(e.message), true); } }];
+  if (j.status === 'ClientApproved') return ['العميل وافق — ابدأ الشغل', async () => { try { await ops('startWork', j.jobNo); await cRefresh(j.jobNo, 'بدأ الشغل — ' + j.client); } catch(e){ csay('cjMsg', clean(e.message), true); } }];
   if (j.status === 'Working') return ['خلص الإصلاح ← فحص بعد الإصلاح', () => cCheck(j, 'QC')];
   if (j.status === 'QC') return ['مستني الفاتورة من المكتب'];
   if (j.status === 'Invoice') return j.inv === 'Approved' ? ['تسليم العربية', () => cCheck(j, 'Delivery')] : ['الفاتورة بتتعمل — استنى قبل التسليم'];
@@ -821,7 +821,7 @@ function rRender(){ const box = $('rList'); box.textContent = ''; if (!RV || ($(
   if (!L.length) { box.append(el('div', $('rF').value === 'flag' ? 'مفيش حاجة محتاجة تصليح 👌' : $('rF').value === 'done' ? 'مفيش مصاريف اتعتمدت آخر 7 أيام' : 'مفيش حاجة مستنية', 'muted')); return; }
   L.slice(0, 120).forEach(x => box.append(rCard(x))); }
 function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display:flex;flex-direction:column;gap:6px';
-  const h = el('div', null, 'top'), t = el('div'); t.append(el('b', x.jobNo + ' — ' + (x.client || '')), el('div', x.car, 'muted')); h.append(t, el('span', money(x.cost), 'cpill')); c.append(h);
+  const h = el('div', null, 'top'), t = el('div'); t.append(el('b', x.client || x.jobNo), el('div', x.car, 'muted')); h.append(t, el('span', money(x.cost), 'cpill')); c.append(h);
   c.append(el('div', x.item + (x.qty > 1 ? ' × ' + x.qty : '')));
   c.append(el('div', [x.supplier || 'من غير مورد', x.pay === 'Credit' ? 'أجل' : 'كاش', 'سجله ' + x.by, String(x.at || '').slice(5, 16)].join(' · '), 'muted'));
   if (x.receipt) { const a = el('a', '📷 الإيصال'); a.href = x.receipt; a.target = '_blank'; a.rel = 'noopener'; c.append(a); } else if (x.note) c.append(el('div', x.note, 'muted'));
@@ -847,7 +847,7 @@ function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display
   if (x.status === 'Checked') ok.hidden = true;
   [...a.children].forEach((b, i) => b.style.cssText = 'width:auto;margin:0;padding:10px 8px;flex:' + (i ? '1 1 0' : '2 1 0'));
   c.append(a, ed, sp, vd, m); return c; }
-function rDone(x, c, t){ if (x.status === 'Checked') { c.replaceWith(el('div', '✓ ' + x.jobNo + ' ' + x.item + ' — ' + t, 'muted')); setTimeout(rLoadDone, 900); return; } RV.list = RV.list.filter(y => y.id !== x.id); RV.count = Math.max(0, RV.count - 1); rBadge(RV.count); c.replaceWith(Object.assign(el('div', '✓ ' + x.jobNo + ' ' + x.item + ' — ' + t, 'muted'), {})); setTimeout(rRender, 900); }
+function rDone(x, c, t){ if (x.status === 'Checked') { c.replaceWith(el('div', '✓ ' + (x.client || x.jobNo) + ' ' + x.item + ' — ' + t, 'muted')); setTimeout(rLoadDone, 900); return; } RV.list = RV.list.filter(y => y.id !== x.id); RV.count = Math.max(0, RV.count - 1); rBadge(RV.count); c.replaceWith(Object.assign(el('div', '✓ ' + x.jobNo + ' ' + x.item + ' — ' + t, 'muted'), {})); setTimeout(rRender, 900); }
 $('rF').addEventListener('change', () => { $('rAll').hidden = $('rF').value === 'done'; });
 $('rAll').onclick = async () => { const ids = RV ? RV.list.filter(x => !x.test && !x.flags.length).map(x => x.id) : []; if (!ids.length) { csay('rMsg', 'مفيش سليم مستني', true); return; }
   if ($('rAll').dataset.c !== '1') { $('rAll').dataset.c = '1'; $('rAll').textContent = 'دوس تاني تأكيد (' + ids.length + ')'; setTimeout(() => { $('rAll').dataset.c = ''; $('rAll').textContent = '✓ اعتمد كل السليم'; }, 4000); return; }
@@ -865,7 +865,7 @@ function cRender(){ const box = $('cJobs'); box.textContent = '';
     c.onclick = () => cOpen(j.jobNo); box.append(c); }); }
 function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = null; cView('cList'); cRender(); return; }
   CCUR = j; csay('cjMsg', '');
-  $('cjClient').textContent = j.client; $('cjCar').textContent = j.jobNo + ' · ' + j.car + (j.plate ? ' · ' + j.plate : '');
+  $('cjClient').textContent = j.client; $('cjCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   $('cjPill').textContent = ''; $('cjPill').append(el('span', CSL[j.status] || j.status, 'cpill'));
   const S = $('cjSteps'); S.textContent = ''; S.style.gridTemplateColumns = 'repeat(' + j.path.length + ',minmax(0,1fr))'; const idx = j.path.indexOf(j.status);
   j.path.forEach((x, i) => S.append(el('div', CSHORT[x] || x, i < idx ? 'done' : i === idx ? 'cur' : '')));
@@ -946,7 +946,7 @@ function cSeg(d, note, levels, need){ const seg = el('div', null, 'seg');
     b.onclick = () => { d.dataset.s = o[0]; seg.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'on ' + o[0]; const showN = o[0] !== 'ok' && o[0] !== 'good'; note.hidden = !showN; note.placeholder = o[0] === need ? 'إيه اللي محتاج يتصلح؟ (إجباري)' : 'الملاحظة'; if (showN) note.focus(); };
     seg.append(b); }); return seg; }
 function cCheck(j, key){ CCUR = j; CFKEY = key; CFORM = CFORMS[key]; CPH = []; $('ckPhotos').value = ''; $('ckPhN').textContent = '';
-  $('ckTitle').textContent = CFORM.title; $('ckJob').textContent = j.jobNo + ' — ' + j.client; $('ckCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
+  $('ckTitle').textContent = CFORM.title; $('ckJob').textContent = j.client; $('ckCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   const T = $('ckTop'); T.textContent = ''; T.hidden = !(CFORM.km || CFORM.complaint || CFORM.receivedBy);
   const field = (lbl, inp) => { const w = el('div'), l = el('label', lbl); l.htmlFor = inp.id; w.append(l, inp); return w; };
   if (CFORM.km) { const g = el('div', null, 'row2'), km = el('input'); km.id = 'ckKm'; km.inputMode = 'numeric'; g.append(field('الكيلومترات', km));
@@ -975,11 +975,11 @@ $('ckSave').onclick = async function(){
   this.disabled = true; csay('ckMsg', 'بيحفظ…');
   try { const rq = await ops('saveCheck', {jobNo: CCUR.jobNo, stage: CFKEY, km: CFORM.km ? $('ckKm').value : '', fuel: CFORM.fuel ? $('ckFuel').value : '', complaint: CFORM.complaint ? $('ckComp').value : '',
       receivedBy: CFORM.receivedBy ? $('ckRecBy').value.trim() : '', findings: $('ckFind').value, items, photos: CPH});
-    await cRefresh(CCUR.jobNo, rq && rq.qcFail ? '❌ الفحص بعد الإصلاح رفض — ' + CCUR.jobNo + ' لازم يتصلّح ويتفحص تاني' : CFORM.ok + ' — ' + CCUR.jobNo); }
+    await cRefresh(CCUR.jobNo, rq && rq.qcFail ? '❌ الفحص بعد الإصلاح رفض — ' + CCUR.client + ' لازم يتصلّح ويتفحص تاني' : CFORM.ok + ' — ' + CCUR.client); }
   catch(e){ csay('ckMsg', clean(e.message), true); }
   this.disabled = false; };
 /* estimate */
-async function cEstOpen(j){ CCUR = j; $('ceJob').textContent = j.jobNo + ' — ' + j.client; $('ceCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
+async function cEstOpen(j){ CCUR = j; $('ceJob').textContent = j.client; $('ceCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   $('ceTitle').textContent = j.status === 'Inspected' ? 'المقايسة' : 'مقايسة إضافية'; ['ceItem','ceCost'].forEach(i => $(i).value = ''); $('ceQty').value = '1'; csay('ceMsg', '');
   cView('cEst'); try { cEstRender(await ops('staffEstimate', j.jobNo)); } catch(e){ csay('ceMsg', clean(e.message), true); } }
 function cEstRender(r){ const ul = $('ceList'); ul.textContent = ''; const dr = r.lines.filter(l => l.status === 'Draft'), done = r.lines.filter(l => l.status !== 'Draft');
@@ -993,7 +993,7 @@ function cEstRender(r){ const ul = $('ceList'); ul.textContent = ''; const dr = 
 $('ceAdd').onclick = async function(){ const it = $('ceItem').value.trim(); if (!it) return csay('ceMsg', 'اكتب البند', true); if (!$('ceCost').value) return csay('ceMsg', 'اكتب سعر السوق', true);
   this.disabled = true; try { cEstRender(await ops('estimateAdd', CCUR.jobNo, {item: it, cat: $('ceCat').value, qty: $('ceQty').value, cost: $('ceCost').value, staffView: true})); $('ceItem').value = ''; $('ceCost').value = ''; $('ceQty').value = '1'; csay('ceMsg', 'اتضاف'); $('ceItem').focus(); }
   catch(e){ csay('ceMsg', clean(e.message), true); } this.disabled = false; };
-$('ceSend').onclick = async function(){ this.disabled = true; try { await ops('estimateSubmit', CCUR.jobNo, 0, true); await cRefresh(CCUR.jobNo, 'المقايسة اتبعتت لإسماعيل — ' + CCUR.jobNo); } catch(e){ csay('ceMsg', clean(e.message), true); } this.disabled = false; };
+$('ceSend').onclick = async function(){ this.disabled = true; try { await ops('estimateSubmit', CCUR.jobNo, 0, true); await cRefresh(CCUR.jobNo, 'المقايسة اتبعتت لإسماعيل — ' + CCUR.client); } catch(e){ csay('ceMsg', clean(e.message), true); } this.disabled = false; };
 
 PIN = getPin();
 if (PIN) load(); else show('login');
