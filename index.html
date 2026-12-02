@@ -121,6 +121,8 @@ li:last-child{border-bottom:0}
       <div class="card">
         <label for="xJK" style="margin-top:0">نوع المصروف</label><select id="xJK"></select>
         <div class="muted" id="xJKHint" style="margin-top:6px"></div>
+        <label for="xPhoto">📷 صوّر الإيصال الأول — السيستم بيقراه ويكتب البنود لوحده</label><input id="xPhoto" type="file" accept="image/*">
+        <img id="xPrev" alt="" hidden style="max-height:160px;border-radius:8px;margin-top:8px"><div class="msg" id="xScan"></div>
         <div id="xEst" hidden style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">
           <b style="font-size:14px">بنود المقايسة اللي اتوافق عليها</b><div class="muted" style="font-size:12.5px">دوس على البند علشان تسجّل مصروفه — اكتب انت المورد والمبلغ الحقيقي</div>
           <div id="xEstL" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div><div id="xBud" style="font-size:13px;margin-top:8px"></div></div>
@@ -134,13 +136,13 @@ li:last-child{border-bottom:0}
         <div id="xMore"></div>
         <button type="button" class="link" id="xAddLine" style="text-align:start;padding:8px 0">+ بند تاني من نفس المورد</button>
         <div class="muted" id="xTot" style="font-weight:600"></div>
+        <button type="button" class="link" id="xDiscBtn" style="text-align:start;padding:4px 0">فيه خصم على الإيصال؟</button>
+        <div id="xDiscBox" hidden><div class="row2"><div><label for="xDisc">الخصم</label><input id="xDisc" inputmode="decimal"></div><div><label for="xPaid">المدفوع فعلاً</label><input id="xPaid" inputmode="decimal"></div></div></div>
         </div>
         <div id="xFromBox"><label>اتدفع إزاي؟</label><div class="seg" id="xPay" style="grid-auto-flow:row;grid-template-columns:1fr 1fr"><button type="button" data-v="Cash" data-f="Ibrahim">🏦 تحويل من دكتور إبراهيم</button><button type="button" data-v="Cash" data-f="Custody">👜 من عهدتي</button><button type="button" data-v="Cash" data-f="Employee">💵 من جيبي</button><button type="button" data-v="Credit" data-f="">📒 أجل على المورد</button></div>
           <input type="hidden" id="xFrom" value=""><div class="muted" id="xPayHint" style="font-size:13px"></div></div>
         <div id="xPartsC"><label for="xSup">المورد</label><select id="xSup"></select>
         <div id="xNew" hidden><div class="row2"><div><label for="xNsName">اسم المورد</label><input id="xNsName"></div><div><label for="xNsPhone">تليفونه (لو موجود)</label><input id="xNsPhone" inputmode="tel"></div></div></div></div>
-        <label for="xPhoto">📷 صورة الإيصال — صوّر أو اختار من الصور</label><input id="xPhoto" type="file" accept="image/*">
-        <img id="xPrev" alt="" hidden style="max-height:160px;border-radius:8px;margin-top:8px">
         <label for="xNoRec">مفيش إيصال؟ اكتب ليه</label><input id="xNoRec">
         <label for="xNote">ملاحظة</label><input id="xNote">
         <button class="btn" id="xSave">حفظ المصروف</button>
@@ -568,7 +570,7 @@ $('xSup').onchange = () => { $('xNew').hidden = $('xSup').value !== '__new'; };
 function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
   $('xJob').textContent = j.jobNo + ' — ' + j.client; $('xCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   ['xItem','xCost','xNoRec','xNote','xNsName','xNsPhone'].forEach(i => $(i).value = ''); $('xQty').value = '1'; $('xCat').value = 'Parts';
-  $('xPhoto').value = ''; $('xPrev').hidden = true; $('xMsg').textContent = ''; $('xMore').textContent = ''; xTot();
+  $('xPhoto').value = ''; $('xPrev').hidden = true; $('xMsg').textContent = ''; $('xMore').textContent = ''; $('xScan').textContent = ''; XSCAN = 0; $('xDisc').value = ''; $('xPaid').value = ''; $('xDiscBox').hidden = true; delete $('xItem').dataset.hide; xTot();
   delete $('xItem').dataset.estId; xEstRender(j);
   const L = $('xDoneL'); L.innerHTML = '<li class="muted">بيحمّل…</li>';
   ops('jobExps', j.jobNo).then(r => { L.textContent = ''; if (!r.length) { L.innerHTML = '<li class="muted">لسه مفيش مصاريف متسجلة على العربية دي</li>'; return; }
@@ -596,10 +598,16 @@ function xJKSync(){ const quick = $('xJK').value !== 'parts';
 $('xJK').onchange = xJKSync;
 /* more lines from the same supplier */
 let XNSF = ''; let XFORCE = 0; let XCONF = {}; function confirm_(msg, k){ const key = k + '|' + msg; if (XCONF[key]) return true; XCONF = {}; XCONF[key] = 1; $('xMsg').className = 'msg err'; $('xMsg').textContent = msg; return false; }
-function xLines(){ const out = [{ item: $('xItem').value.trim(), qty: $('xQty').value, cost: $('xCost').value.trim(), cat: $('xCat').value, estId: $('xItem').dataset.estId || '' }];
-  document.querySelectorAll('#xMore .xl').forEach(r => out.push({ item: r.querySelector('.li').value.trim(), qty: r.querySelector('.lq').value, cost: r.querySelector('.lc').value.trim(), cat: r.querySelector('.lt').value, estId: r.dataset.estId || '' }));
+let XSCAN = 0;
+function xLines(){ const out = [{ item: $('xItem').value.trim(), qty: $('xQty').value, cost: $('xCost').value.trim(), cat: $('xCat').value, estId: $('xItem').dataset.estId || '', hide: $('xItem').dataset.hide ? 1 : 0 }];
+  document.querySelectorAll('#xMore .xl').forEach(r => out.push({ item: r.querySelector('.li').value.trim(), qty: r.querySelector('.lq').value, cost: r.querySelector('.lc').value.trim(), cat: r.querySelector('.lt').value, estId: r.dataset.estId || '', hide: r.dataset.hide ? 1 : 0 }));
   return out.filter((l, i) => i === 0 || l.item || l.cost); }
-function xTot(){ const ls = xLines(); const t = ls.reduce((s, l) => s + (Number(l.cost) || 0), 0); $('xTot').textContent = ls.length > 1 ? 'الإجمالي: ' + t.toLocaleString('en-US') + ' (' + ls.length + ' بنود)' : ''; }
+function xTot(){ const ls = xLines(); const t = ls.reduce((s, l) => s + (Number(l.cost) || 0), 0), d = Number($('xDisc').value) || 0, p = Number($('xPaid').value) || 0;
+  let x = ls.length > 1 ? 'الإجمالي: ' + t.toLocaleString('en-US') + ' (' + ls.length + ' بنود)' : '';
+  if (d || p) { const ok = Math.abs(t - d - (p || t - d)) <= 1; x = 'البنود ' + t.toLocaleString('en-US') + ' − الخصم ' + d.toLocaleString('en-US') + ' = ' + (t - d).toLocaleString('en-US') + (p ? (ok ? ' ✓ زي المدفوع' : ' ✗ مش زي المدفوع ' + p.toLocaleString('en-US')) : ''); }
+  $('xTot').textContent = x; }
+$('xDiscBtn').onclick = () => { $('xDiscBox').hidden = !$('xDiscBox').hidden; };
+['xDisc','xPaid'].forEach(i => $(i).addEventListener('input', xTot));
 $('xAddLine').onclick = () => { const n = $('xMore').children.length + 2, r = document.createElement('div'); r.className = 'xl'; r.style.cssText = 'border-top:1px dashed var(--line);margin-top:10px;padding-top:6px';
   r.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">بند ' + n + '</b><button type="button" class="link" style="color:#C0392B">شيل ✕</button></div>' +
     '<input class="li" placeholder="البند"><div class="row2"><div><label>المبلغ</label><input class="lc" inputmode="decimal"></div><div><label>العدد</label><input class="lq" inputmode="numeric" value="1"></div></div>' +
@@ -693,8 +701,21 @@ $('xPhoto').onchange = function(){ const f = this.files && this.files[0]; XREC =
   const img = new Image(), url = URL.createObjectURL(f);
   img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const d = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(url); XREC = {data: d.split(',')[1], mime: 'image/jpeg'}; $('xPrev').src = d; $('xPrev').hidden = false; };
+    const d = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(url); XREC = {data: d.split(',')[1], mime: 'image/jpeg'}; $('xPrev').src = d; $('xPrev').hidden = false; xScan(); };
   img.onerror = () => { $('xMsg').className = 'msg err'; $('xMsg').textContent = 'الصورة مفتحتش، جرّب تاني'; }; img.src = url; };
+/* 🤖 the receipt is read and its lines written in — the employee checks them against the paper and saves */
+async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s = $('xScan'); s.className = 'msg'; s.textContent = '🔍 بيقرا الإيصال…';
+  let R; try { R = await ops('receiptScan', {image: XREC}); } catch(e) { s.className = 'msg err'; s.textContent = clean(e.message); return; }
+  if (!R.lines || !R.lines.length) { s.className = 'msg err'; s.textContent = 'مقدرتش أقرا بنود — اكتبها بإيدك'; return; }
+  $('xMore').textContent = ''; delete $('xItem').dataset.estId; delete $('xItem').dataset.hide;
+  R.lines.forEach((l, i) => { let it, qt, co, ca, row;
+    if (i === 0) { it = $('xItem'); qt = $('xQty'); co = $('xCost'); ca = $('xCat'); row = $('xItem'); }
+    else { $('xAddLine').click(); row = $('xMore').lastElementChild; it = row.querySelector('.li'); qt = row.querySelector('.lq'); co = row.querySelector('.lc'); ca = row.querySelector('.lt'); }
+    it.value = l.item; qt.value = l.qty || 1; co.value = l.total; ca.value = l.cat; if (l.hide) row.dataset.hide = '1'; });
+  if (R.discount) { $('xDiscBox').hidden = false; $('xDisc').value = R.discount; } $('xPaid').value = R.paid || '';
+  if (R.supplierMatch && [...$('xSup').options].some(o => o.value === R.supplierMatch)) { $('xSup').value = R.supplierMatch; $('xNew').hidden = true; }
+  XSCAN = 1; xTot(); xEstMark();
+  s.className = 'msg ok'; s.textContent = '✓ اتقرا ' + R.lines.length + ' بند' + (R.discount ? ' وخصم ' + money0(R.discount) : '') + ' — المدفوع ' + money0(R.paid) + '. راجعهم على الإيصال' + (R.supplierMatch ? '' : (R.supplier ? '، واختار المورد (مكتوب «' + R.supplier + '»)' : '، واختار المورد')) + (R.balanced ? '' : ' ⚠️ الأرقام مش راكبة على بعض — راجع كويس'); }
 $('xSave').onclick = async () => {
   const m = $('xMsg'), err = t => { m.className = 'msg err'; m.textContent = t; };
   const kind = $('xJK').value, quick = kind !== 'parts';
@@ -710,6 +731,7 @@ $('xSave').onclick = async () => {
     // the mistakes we keep seeing in review
     if (/^(قطع غيار|قطع|صيانة|صيانه|مصاريف|حاجات|مستلزمات|خامات|مشتريات|متنوع)\s*$/.test(L.item)) return err(pre + '«' + L.item + '» مش واضح — اكتب اسم القطعة أو الشغل بالظبط (لو كذا حاجة: «+ بند تاني» لكل واحدة)');
     if ((/\+|زائد/.test(L.item) || (L.item.match(/\d{2,}/g) || []).length >= 2) && L.item.length > 15 && !L.estId) return err(pre + 'شكلك كاتب أكتر من حاجة في سطر واحد — سجّل كل حاجة في بند لوحدها بمبلغها (دوس «+ بند تاني من نفس المورد»)');
+    { const s2 = L.item.replace(/فلتر\s*(ال)?زيت(\s*موتور)?/g, 'فلتر'); if (!L.estId && /زيت(?!\s*(باور|فتيس|فيتيس|دركسون|دريكسيون|فرامل|جير))/.test(s2) && /فلتر|فلاتر/.test(s2) && L.cat !== 'Labour') return err(pre + '«' + L.item + '» ده زيت + فلتر — كل واحد بند لوحده بمبلغه (أو صوّر الإيصال والسيستم يقسمه)'); }
     if (L.cat === 'Parts' && /مصنع|ميكانيك|تركيب|ظبط|ضبط|زواي|ترصيص|غسيل|تلميع|سمكر|دهان|خراط|لحام|برمجة|ونش/.test(L.item) && !L.estId) return err(pre + '«' + L.item + '» ده شغل/مصنعية مش قطع غيار — غيّر النوع لـ «مصنعية»');
   }
   // every line with a quantity is asked about together, once: a second tap on save confirms them all
@@ -722,8 +744,9 @@ $('xSave').onclick = async () => {
   $('xSave').disabled = true; m.className = 'msg'; m.textContent = 'بيحفظ…';
   try {
     if (sup === '__new') { const nn = $('xNsName').value.trim(); XSUPS = await ops('supplierAdd', {name: nn, phone: $('xNsPhone').value, type: 'قطع غيار', force: XNSF === nn ? 1 : 0}); sup = nn; XNSF = ''; }
-    const common = {jobNo: XCUR.jobNo, pay: XPAY, from: $('xFrom').value, supplier: sup, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim(), force: XFORCE ? 1 : ''};
-    if (lines.length > 1) await ops('addExpenses', Object.assign({lines}, common));
+    const common = {jobNo: XCUR.jobNo, pay: XPAY, from: $('xFrom').value, supplier: sup, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim(), force: XFORCE ? 1 : '',
+      discount: Number($('xDisc').value) || 0, paid: Number($('xPaid').value) || 0, scanned: XSCAN};
+    if (lines.length > 1 || common.discount > 0) await ops('addExpenses', Object.assign({lines}, common));
     else await ops('addExpense', Object.assign({item, cat: $('xCat').value, cost, qty: $('xQty').value, estId: $('xItem').dataset.estId || ''}, common));
     XFORCE = 0; const no = XCUR.jobNo; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل' + (lines.length > 1 ? ' ' + lines.length + ' بنود' : ' المصروف') + ' على ' + no + ' ونزل على Asana';
   } catch(e) { const t = clean(e.message); const sm = t.match(/SIMILAR\|(.+)/); if (sm) { XNSF = $('xNsName').value.trim(); err('⚠️ فيه مورد اسمه «' + sm[1] + '» — لو هو نفسه اختاره من قايمة الموردين. لو ده مورد تاني فعلاً دوس «حفظ» تاني'); } else if (/تكرار:/.test(t) && !XFORCE) { XFORCE = 1; err(t + ' — لو ده بند تاني فعلاً دوس «حفظ» تاني'); } else err(t); }
