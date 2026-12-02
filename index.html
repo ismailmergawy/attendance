@@ -854,6 +854,7 @@ function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display
   const ed = el('div'); ed.hidden = true; ed.style.cssText = 'display:flex;flex-direction:column;gap:6px';
   const inp = (lbl, v, num) => { const w = el('div'), l = el('label', lbl), i = el('input'); i.value = v; if (num) i.inputMode = 'decimal'; w.append(l, i); ed.append(w); return i; };
   const iI = inp('البند', x.item), iQ = inp('العدد', x.qty, 1), iC = inp('المبلغ الإجمالي للسطر', x.cost, 1), iS = inp('المورد', x.supplier);
+  { const uh = el('div', '', 'muted'); uh.style.fontSize = '13px'; const uu = () => { const q = Number(iQ.value) || 1, t = Number(iC.value) || 0; uh.textContent = q > 1 && t ? 'سعر الوحدة = ' + money0(t / q) + ' (الإجمالي ثابت — لو الوحدة هي اللي غلط عدّل الإجمالي)' : ''; }; iQ.addEventListener('input', uu); iC.addEventListener('input', uu); uu(); ed.append(uh); }
   const m = el('div', null, 'msg'), a = el('div', null, 'acts'); a.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
   const save = cbtn('حفظ + اعتمد', '', async () => { try { save.disabled = true; await ops('expReviewSave', x.id, { item: iI.value, qty: iQ.value, cost: iC.value, supplier: iS.value }); await ops('expApprove', [x.id]); rDone(x, c, 'اتصلح واتعتمد'); } catch(e){ m.textContent = clean(e.message); m.className = 'msg err'; save.disabled = false; } });
   ed.append(save);
