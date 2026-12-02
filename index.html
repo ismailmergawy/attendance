@@ -508,11 +508,12 @@ $('salGo').onclick = async () => { $('salBox').textContent = 'بيحمّل…'; 
 
 /* ---------- expenses: saved in the Operations system and posted on the job's Asana task ---------- */
 const OPS = 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
+let PF = [];
 async function ops(fn, ...args){
-  let r;
+  let r; const t0 = Date.now();
   try { r = await fetch(OPS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({pin: PIN, fn, args})}); }
   catch(e){ throw new Error('مفيش اتصال بالإنترنت، جرب تاني'); }
-  const j = await r.json(); if (!j.ok) throw new Error(j.error); return j.data;
+  const j = await r.json(); if (fn !== 'tick') { PF.push([fn, Date.now() - t0]); if (PF.length > 300) PF.shift(); } if (!j.ok) throw new Error(j.error); return j.data;
 }
 let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PREC = null, XJC = [], XDEALS = null, DREC = null;
 function tab(t){ TAB = t; $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
@@ -799,7 +800,7 @@ function money(n){ return Number(n || 0).toLocaleString('en-US', {maximumFractio
 async function cProbe(){ if (CPROBED) return; CPROBED = true;
   try { const r = await ops('staffHome'); CPHASE = r.phase || 1; CJOBS = r.jobs; $('tCar').hidden = CPHASE === 1; rBadge(r.rev); bgPull(); } catch(e){ CPROBED = false; } }
 // the alert clock: every open page nudges the server every few minutes (the server does each hour's work once)
-let TKT = 0; function tickNow(){ if (!PIN || document.hidden || Date.now() - TKT < 300000) return; TKT = Date.now(); ops('tick').catch(() => {}); }
+let TKT = 0; function tickNow(){ if (!PIN || document.hidden || Date.now() - TKT < 300000) return; TKT = Date.now(); const pf = PF; PF = []; ops('tick', {perf: pf}).catch(() => {}); }
 setInterval(tickNow, 60000); document.addEventListener('visibilitychange', tickNow);
 let BGP = 0; function bgPull(){ if (Date.now() - BGP < 180000) return; BGP = Date.now(); ops('bgPull').then(r => { if (r && r.added && TAB === 'car') cLoad(); }).catch(() => {}); }
 async function cLoad(){ bgPull(); cView('cList'); if (!CJOBS.length) csay('cMsg', 'بيحمّل…');
