@@ -54,6 +54,7 @@ li:last-child{border-bottom:0}
 .ok{color:var(--in)}
 [hidden]{display:none!important}
 .stp{display:grid;gap:3px;margin-top:10px}.stp div{font-size:9.5px;line-height:1.3;overflow-wrap:anywhere;text-align:center;padding-top:6px;border-top:3px solid var(--line);color:var(--muted)}.stp .done{border-color:var(--in)}.stp .cur{border-color:var(--accent);color:var(--fg);font-weight:600}
+.bch{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.bch button{font-size:13px;border-radius:999px;padding:4px 12px;background:var(--bg);border:1px solid var(--line);cursor:pointer}
 .cpill{font-size:12px;font-weight:600;border-radius:999px;padding:1px 10px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
 .next{color:var(--accent);font-weight:600;font-size:14px;margin-top:6px}
 .chk{padding:10px 0;border-top:1px solid var(--line)}.chk b{display:block;font-size:14px;margin-bottom:6px}.chk input{margin-top:6px}
@@ -126,11 +127,13 @@ li:last-child{border-bottom:0}
         <div id="xEst" hidden style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">
           <b style="font-size:14px">بنود المقايسة اللي اتوافق عليها</b><div class="muted" style="font-size:12.5px">دوس على البند علشان تسجّل مصروفه — اكتب انت المورد والمبلغ الحقيقي</div>
           <div id="xEstL" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div><div id="xBud" style="font-size:13px;margin-top:8px"></div></div>
-        <div id="xPartsA"><label for="xItem">البند</label><input id="xItem" placeholder="مثلاً: طقم تيل أمامي"></div>
+        <datalist id="dlParts"></datalist><datalist id="dlBrands"></datalist>
+        <div id="xPartsA"><label for="xItem">القطعة / الشغل</label><input id="xItem" list="dlParts" autocomplete="off" placeholder="ابدأ اكتب واختار من القايمة — مثلاً: فلتر زيت">
+          <label for="xBrand" id="xBrandL">الماركة / بلد المنشأ</label><input id="xBrand" list="dlBrands" autocomplete="off" placeholder="اصلي · استيراد · Bosch · كوري…"><div id="xBrandC" class="bch"></div></div>
         <div class="row2">
-          <div><label for="xCost">المبلغ (الإجمالي)</label><input id="xCost" inputmode="decimal"></div>
-          <div id="xQtyBox"><label for="xQty">العدد</label><input id="xQty" inputmode="numeric" value="1"></div>
-        </div>
+          <div id="xQtyBox"><label for="xQty">العدد</label><input id="xQty" inputmode="decimal" value="1"></div>
+          <div><label for="xCost" id="xCostL">سعر الوحدة</label><input id="xCost" inputmode="decimal"></div>
+        </div><div class="muted" id="xHint" style="font-size:13px"></div>
         <div id="xPartsB">
         <label for="xCat">النوع</label><select id="xCat"><option value="Parts">قطع غيار</option><option value="Labour">مصنعية</option><option value="Other">أخرى (بنزين، مشاوير، غسيل…)</option></select>
         <div id="xMore"></div>
@@ -515,7 +518,7 @@ let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PR
 function tab(t){ TAB = t; $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
 $('tAtt').onclick = () => tab('att'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }
-async function xLoad(){
+async function xLoad(){ iLoad();
   xView('list'); $('xListMsg').className = 'msg'; if (!XJOBS.length) $('xListMsg').textContent = 'بيحمّل…';
   try { const r = await ops('staffHome'); XJOBS = r.jobs; XSUPS = r.suppliers; XPETTY = r.petty || []; XJC = r.jobCost || []; XDEALS = r.deals || null; $('xListMsg').textContent = ''; xJobs(); xMine(r.money); pFill(); dFill(); }
   catch(e){ $('xListMsg').className = 'msg err'; $('xListMsg').textContent = clean(e.message); }
@@ -569,7 +572,7 @@ function xFillSup(){ const s = $('xSup'); s.textContent = '';
 $('xSup').onchange = () => { $('xNew').hidden = $('xSup').value !== '__new'; };
 function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
   $('xJob').textContent = j.client; $('xCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
-  ['xItem','xCost','xNoRec','xNote','xNsName','xNsPhone'].forEach(i => $(i).value = ''); $('xQty').value = '1'; $('xCat').value = 'Parts';
+  ['xItem','xBrand','xCost','xNoRec','xNote','xNsName','xNsPhone'].forEach(i => $(i).value = ''); $('xBrandC').textContent = ''; $('xHint').textContent = ''; $('xQty').value = '1'; $('xCat').value = 'Parts';
   $('xPhoto').value = ''; $('xPrev').hidden = true; $('xMsg').textContent = ''; $('xMore').textContent = ''; $('xScan').textContent = ''; XSCAN = 0; $('xDisc').value = ''; $('xPaid').value = ''; $('xDiscBox').hidden = true; delete $('xItem').dataset.hide; xTot();
   delete $('xItem').dataset.estId; xEstRender(j);
   const L = $('xDoneL'); L.innerHTML = '<li class="muted">بيحمّل…</li>';
@@ -587,7 +590,7 @@ function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
   document.querySelectorAll('#xPay button').forEach(b => b.className = ''); $('xFrom').value = ''; $('xPayHint').textContent = ''; xFillSup();
   const k = $('xJK'); k.textContent = ''; [['parts','🔩 قطع غيار / ورشة / حاجة من مورد']].concat(XJC.map(x => [x.key, ({tip:'💵 ',fuel:'⛽ ',transport:'🚕 ',test:'🧪 ',food:'🍽 ',wash:'🧽 '}[x.key]||'') + x.label + (x.internal ? ' (علينا)' : ' (على العميل)')]))
     .forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; k.append(op); }); k.value = 'parts'; xJKSync(); xView('form'); }
-function xJKSync(){ const quick = $('xJK').value !== 'parts';
+function xJKSync(){ const quick = $('xJK').value !== 'parts'; $('xCostL').textContent = quick ? 'المبلغ' : 'سعر الوحدة';
   ['xPartsA','xPartsB','xPartsC','xQtyBox','xMore','xAddLine','xTot'].forEach(i => $(i).hidden = quick); $('xEst').hidden = quick || !((XCUR && XCUR.items && XCUR.items.length) || (XCUR && XCUR.budget));
   $('xNoRec').parentNode.querySelector('label[for=xNoRec]').hidden = quick; $('xNoRec').hidden = quick;
   const internal = ['test','food'].includes($('xJK').value);
@@ -599,8 +602,10 @@ $('xJK').onchange = xJKSync;
 /* more lines from the same supplier */
 let XNSF = ''; let XFORCE = 0; let XCONF = {}; function confirm_(msg, k){ const key = k + '|' + msg; if (XCONF[key]) return true; XCONF = {}; XCONF[key] = 1; $('xMsg').className = 'msg err'; $('xMsg').textContent = msg; return false; }
 let XSCAN = 0;
-function xLines(){ const out = [{ item: $('xItem').value.trim(), qty: $('xQty').value, cost: $('xCost').value.trim(), cat: $('xCat').value, estId: $('xItem').dataset.estId || '', hide: $('xItem').dataset.hide ? 1 : 0 }];
-  document.querySelectorAll('#xMore .xl').forEach(r => out.push({ item: r.querySelector('.li').value.trim(), qty: r.querySelector('.lq').value, cost: r.querySelector('.lc').value.trim(), cat: r.querySelector('.lt').value, estId: r.dataset.estId || '', hide: r.dataset.hide ? 1 : 0 }));
+function iJoin(a, b){ a = String(a || '').trim(); b = String(b || '').trim(); return b && !/[()（）]/.test(a) ? a + ' ( ' + b + ' )' : a; }
+function lTot(q, u){ const t = (Number(q) || 1) * (Number(u) || 0); return t ? String(Math.round(t * 100) / 100) : ''; }
+function xLines(){ const out = [{ item: iJoin($('xItem').value, $('xBrand').value), qty: $('xQty').value || 1, unit: $('xCost').value.trim(), cost: lTot($('xQty').value, $('xCost').value), cat: $('xCat').value, estId: $('xItem').dataset.estId || '', hide: $('xItem').dataset.hide ? 1 : 0 }];
+  document.querySelectorAll('#xMore .xl').forEach(r => out.push({ item: iJoin(r.querySelector('.li').value, r.querySelector('.lb').value), qty: r.querySelector('.lq').value || 1, unit: r.querySelector('.lc').value.trim(), cost: lTot(r.querySelector('.lq').value, r.querySelector('.lc').value), cat: r.querySelector('.lt').value, estId: r.dataset.estId || '', hide: r.dataset.hide ? 1 : 0 }));
   return out.filter((l, i) => i === 0 || l.item || l.cost); }
 function xTot(){ const ls = xLines(); const t = ls.reduce((s, l) => s + (Number(l.cost) || 0), 0), d = Number($('xDisc').value) || 0, p = Number($('xPaid').value) || 0;
   let x = ls.length > 1 ? 'الإجمالي: ' + t.toLocaleString('en-US') + ' (' + ls.length + ' بنود)' : '';
@@ -610,9 +615,28 @@ $('xDiscBtn').onclick = () => { $('xDiscBox').hidden = !$('xDiscBox').hidden; };
 ['xDisc','xPaid'].forEach(i => $(i).addEventListener('input', xTot));
 $('xAddLine').onclick = () => { const n = $('xMore').children.length + 2, r = document.createElement('div'); r.className = 'xl'; r.style.cssText = 'border-top:1px dashed var(--line);margin-top:10px;padding-top:6px';
   r.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">بند ' + n + '</b><button type="button" class="link" style="color:#C0392B">شيل ✕</button></div>' +
-    '<input class="li" placeholder="البند"><div class="row2"><div><label>المبلغ</label><input class="lc" inputmode="decimal"></div><div><label>العدد</label><input class="lq" inputmode="numeric" value="1"></div></div>' +
+    '<input class="li" list="dlParts" autocomplete="off" placeholder="القطعة / الشغل"><label class="lbL">الماركة / بلد المنشأ</label><input class="lb" list="dlBrands" autocomplete="off" placeholder="اصلي · استيراد · Bosch…"><div class="bch lbc"></div>' +
+    '<div class="row2"><div><label>العدد</label><input class="lq" inputmode="decimal" value="1"></div><div><label>سعر الوحدة</label><input class="lc" inputmode="decimal"></div></div><div class="muted lh" style="font-size:13px"></div>' +
     '<select class="lt" style="margin-top:6px"><option value="Parts">قطع غيار</option><option value="Labour">مصنعية</option><option value="Other">أخرى</option></select>';
-  r.querySelector('.lt').value = $('xCat').value; r.querySelector('button').onclick = () => { r.remove(); xTot(); xEstMark(); }; r.addEventListener('input', xTot); $('xMore').append(r); r.querySelector('.li').focus(); };
+  r.querySelector('.lt').value = $('xCat').value; r.querySelector('button').onclick = () => { r.remove(); xTot(); xEstMark(); }; r.addEventListener('input', xTot); $('xMore').append(r);
+  iWire(r.querySelector('.li'), r.querySelector('.lb'), r.querySelector('.lq'), r.querySelector('.lc'), r.querySelector('.lt'), r.querySelector('.lbc'), r.querySelector('.lh'), r.querySelector('.lbL')); r.querySelector('.li').focus(); };
+/* the catalog: every part we ever invoiced, how it is written, the brands / origins it came in and its last unit price */
+let ICAT = null, IMAP = {};
+function iKey(s){ return String(s || '').toLowerCase().replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ـ/g, '').replace(/\s+/g, ' ').trim(); }
+async function iLoad(){ if (ICAT) return; try { const c = JSON.parse(localStorage.getItem('icat') || 'null'); if (c && c.v === new Date().toISOString().slice(0, 10)) ICAT = c; } catch(e) {}
+  if (!ICAT) { try { ICAT = await ops('itemCatalog'); try { localStorage.setItem('icat', JSON.stringify(ICAT)); } catch(e) {} } catch(e) { return; } }
+  IMAP = {}; const dl = $('dlParts'); dl.textContent = ''; ICAT.parts.forEach(p => { IMAP[iKey(p[0])] = p; const o = document.createElement('option'); o.value = p[0]; dl.append(o); }); }
+function iBrands(part){ const p = IMAP[iKey(part)], gen = (ICAT && ICAT.brands) || []; return (p ? p[3].map(b => b[0]) : []).concat(gen.filter(g => !p || !p[3].some(b => iKey(b[0]) === iKey(g)))).slice(0, 40); }
+function iWire(it, br, qt, co, ca, chips, hint, bl){
+  const catSync = () => { const lab = ca.value === 'Parts'; bl.textContent = lab ? 'الماركة / بلد المنشأ' : 'التفاصيل (اختياري)'; br.placeholder = lab ? 'اصلي · استيراد · Bosch · كوري…' : 'مثلاً: امامي وخلفي'; };
+  const show = () => { const p = IMAP[iKey(it.value)]; chips.textContent = ''; hint.textContent = '';
+    if (p && ca.value === 'Parts') p[3].slice(0, 5).forEach(b => { const x = document.createElement('button'); x.type = 'button'; x.textContent = b[0]; x.onclick = () => { br.value = b[0]; show(); xTot(); co.focus(); }; chips.append(x); });
+    const b = p && br.value.trim() ? p[3].find(z => iKey(z[0]) === iKey(br.value)) : null; if (b && b[2]) hint.textContent = 'آخر سعر للوحدة (' + b[0] + '): حوالي ' + Number(b[2]).toLocaleString('en-US');
+    const t = lTot(qt.value, co.value); if (t && Number(qt.value) > 1) hint.textContent += (hint.textContent ? ' · ' : '') + 'الإجمالي ' + Number(t).toLocaleString('en-US'); };
+  it.addEventListener('change', () => { const p = IMAP[iKey(it.value)]; if (p) { it.value = p[0]; if (!it.dataset.estId && ['Parts','Labour','Other'].includes(p[2])) ca.value = p[2]; } catSync(); show(); });
+  it.addEventListener('input', show); br.addEventListener('focus', () => { const d = $('dlBrands'); d.textContent = ''; iBrands(it.value).forEach(v => { const o = document.createElement('option'); o.value = v; d.append(o); }); });
+  br.addEventListener('input', show); qt.addEventListener('input', show); co.addEventListener('input', show); ca.addEventListener('change', () => { catSync(); show(); }); catSync(); }
+iWire($('xItem'), $('xBrand'), $('xQty'), $('xCost'), $('xCat'), $('xBrandC'), $('xHint'), $('xBrandL'));
 /* the approved estimate: tap a line to record what it really cost (supplier + amount are the team's) */
 function money0(n){ return Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 0}); }
 function xEstRender(j){ const L = $('xEstL'); L.textContent = ''; const items = j.items || [];
@@ -625,8 +649,8 @@ function xEstRender(j){ const L = $('xEstL'); L.textContent = ''; const items = 
     if (rem < 0) B.style.color = '#C0392B'; else if (rem < j.budget.cap * 0.2) B.style.color = 'var(--warn)'; }
   xEstMark(); }
 function xEstPick(x){ let row = null;
-  if (!$('xItem').value.trim() && !$('xCost').value.trim()) { $('xItem').value = x.item; $('xItem').dataset.estId = x.id; $('xQty').value = x.qty || 1; $('xCat').value = x.cat || 'Parts'; if (x.cost && !x.done) $('xCost').value = x.cost; $('xCost').focus(); $('xCost').select(); }
-  else { $('xAddLine').click(); row = $('xMore').lastElementChild; row.dataset.estId = x.id; row.querySelector('.li').value = x.item; row.querySelector('.lq').value = x.qty || 1; row.querySelector('.lt').value = x.cat || 'Parts'; if (x.cost && !x.done) row.querySelector('.lc').value = x.cost; row.querySelector('.lc').focus(); }
+  if (!$('xItem').value.trim() && !$('xCost').value.trim()) { $('xItem').value = x.item; $('xItem').dataset.estId = x.id; $('xBrand').value = ''; $('xQty').value = x.qty || 1; $('xCat').value = x.cat || 'Parts'; if (x.cost && !x.done) $('xCost').value = Math.round(x.cost / (x.qty || 1) * 100) / 100; $('xCost').focus(); $('xCost').select(); }
+  else { $('xAddLine').click(); row = $('xMore').lastElementChild; row.dataset.estId = x.id; row.querySelector('.li').value = x.item; row.querySelector('.lq').value = x.qty || 1; row.querySelector('.lt').value = x.cat || 'Parts'; if (x.cost && !x.done) row.querySelector('.lc').value = Math.round(x.cost / (x.qty || 1) * 100) / 100; row.querySelector('.lc').focus(); }
   xTot(); xEstMark(); }
 function xEstMark(){ const used = new Set([$('xItem').dataset.estId].concat([...document.querySelectorAll('#xMore .xl')].map(r => r.dataset.estId)).filter(Boolean));
   document.querySelectorAll('#xEstL button').forEach(b => { b.style.background = used.has(b.dataset.id) ? 'var(--accent)' : ''; b.style.color = used.has(b.dataset.id) ? '#fff' : ''; b.disabled = used.has(b.dataset.id); }); }
@@ -709,9 +733,10 @@ async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s
   if (!R.lines || !R.lines.length) { s.className = 'msg err'; s.textContent = 'مقدرتش أقرا بنود — اكتبها بإيدك'; return; }
   $('xMore').textContent = ''; delete $('xItem').dataset.estId; delete $('xItem').dataset.hide;
   R.lines.forEach((l, i) => { let it, qt, co, ca, row;
-    if (i === 0) { it = $('xItem'); qt = $('xQty'); co = $('xCost'); ca = $('xCat'); row = $('xItem'); }
-    else { $('xAddLine').click(); row = $('xMore').lastElementChild; it = row.querySelector('.li'); qt = row.querySelector('.lq'); co = row.querySelector('.lc'); ca = row.querySelector('.lt'); }
-    it.value = l.item; qt.value = l.qty || 1; co.value = l.total; ca.value = l.cat; if (l.hide) row.dataset.hide = '1'; });
+    let bb; if (i === 0) { it = $('xItem'); bb = $('xBrand'); qt = $('xQty'); co = $('xCost'); ca = $('xCat'); row = $('xItem'); }
+    else { $('xAddLine').click(); row = $('xMore').lastElementChild; it = row.querySelector('.li'); bb = row.querySelector('.lb'); qt = row.querySelector('.lq'); co = row.querySelector('.lc'); ca = row.querySelector('.lt'); }
+    ca.value = l.cat; it.value = l.base || l.item; bb.value = l.brand || ''; qt.value = l.qty || 1; co.value = l.unit || l.total; if (l.hide) row.dataset.hide = '1';
+    it.dispatchEvent(new Event('input')); ca.dispatchEvent(new Event('change')); });
   if (R.discount) { $('xDiscBox').hidden = false; $('xDisc').value = R.discount; } $('xPaid').value = R.paid || '';
   if (R.supplierMatch && [...$('xSup').options].some(o => o.value === R.supplierMatch)) { $('xSup').value = R.supplierMatch; $('xNew').hidden = true; }
   XSCAN = 1; xTot(); xEstMark();
@@ -719,15 +744,16 @@ async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s
 $('xSave').onclick = async () => {
   const m = $('xMsg'), err = t => { m.className = 'msg err'; m.textContent = t; };
   const kind = $('xJK').value, quick = kind !== 'parts';
-  const item = $('xItem').value.trim(), cost = $('xCost').value.trim(); let sup = $('xSup').value;
-  if (quick) { if (!(Number(cost) > 0)) return err('اكتب المبلغ'); if (!$('xFrom').value) return err('اختار اتدفع إزاي');
+  let sup = $('xSup').value;
+  if (quick) { const cost = $('xCost').value.trim(); if (!(Number(cost) > 0)) return err('اكتب المبلغ'); if (!$('xFrom').value) return err('اختار اتدفع إزاي');
     $('xSave').disabled = true; m.className = 'msg'; m.textContent = 'بيحفظ…';
     try { await ops('addExpense', {jobNo: XCUR.jobNo, kind, cost, from: $('xFrom').value, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim()});
       const no = XCUR.client + ' — ' + XCUR.car; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل على ' + no; }
     catch(e) { err(clean(e.message)); }
     $('xSave').disabled = false; return; }
   const lines = xLines(); for (let i = 0; i < lines.length; i++) { const L = lines[i], pre = lines.length > 1 ? 'بند ' + (i + 1) + ': ' : '';
-    if (!L.item) return err(pre + 'اكتب البند'); if (!(Number(L.cost) > 0)) return err(pre + 'اكتب المبلغ');
+    if (!L.item) return err(pre + 'اكتب القطعة / الشغل'); if (!(Number(L.unit) > 0)) return err(pre + 'اكتب سعر الوحدة'); if (!(Number(L.qty) > 0)) return err(pre + 'اكتب العدد');
+    if (L.cat === 'Parts' && !L.estId && !/[()（）]/.test(L.item)) return err(pre + '«' + L.item + '» — اكتب الماركة أو بلد المنشأ (اصلي، استيراد، Bosch، كوري…)');
     // the mistakes we keep seeing in review
     if (/^(قطع غيار|قطع|صيانة|صيانه|مصاريف|حاجات|مستلزمات|خامات|مشتريات|متنوع)\s*$/.test(L.item)) return err(pre + '«' + L.item + '» مش واضح — اكتب اسم القطعة أو الشغل بالظبط (لو كذا حاجة: «+ بند تاني» لكل واحدة)');
     if ((/\+|زائد/.test(L.item) || (L.item.match(/\d{2,}/g) || []).length >= 2) && L.item.length > 15 && !L.estId) return err(pre + 'شكلك كاتب أكتر من حاجة في سطر واحد — سجّل كل حاجة في بند لوحدها بمبلغها (دوس «+ بند تاني من نفس المورد»)');
@@ -735,8 +761,6 @@ $('xSave').onclick = async () => {
     if (L.cat === 'Parts' && /مصنع|ميكانيك|تركيب|ظبط|ضبط|زواي|ترصيص|غسيل|تلميع|سمكر|دهان|خراط|لحام|برمجة|ونش/.test(L.item) && !L.estId) return err(pre + '«' + L.item + '» ده شغل/مصنعية مش قطع غيار — غيّر النوع لـ «مصنعية»');
   }
   // every line with a quantity is asked about together, once: a second tap on save confirms them all
-  const qs = lines.map((L, i) => Number(L.qty) > 1 ? (lines.length > 1 ? 'بند ' + (i + 1) + ': ' : '') + 'العدد ' + L.qty + ' — المبلغ ' + L.cost : '').filter(Boolean);
-  if (qs.length && !confirm_(qs.join(' · ') + ' — متأكد إن ده الإجمالي مش سعر الواحدة؟ دوس حفظ تاني لو تمام', 'qty|' + qs.join('|'))) return;
   if (!XPAY) return err('اختار اتدفع إزاي'); if (!sup) return err('اختار المورد');
   if (sup === '__new' && !$('xNsName').value.trim()) return err('اكتب اسم المورد الجديد');
   if (sup === '__new' && $('xNsPhone').value.trim() && $('xNsPhone').value.replace(/\D/g,'').length < 8) return err('رقم تليفون المورد ناقص — صححه أو سيبه فاضي');
@@ -745,9 +769,9 @@ $('xSave').onclick = async () => {
   try {
     if (sup === '__new') { const nn = $('xNsName').value.trim(); XSUPS = await ops('supplierAdd', {name: nn, phone: $('xNsPhone').value, type: 'قطع غيار', force: XNSF === nn ? 1 : 0}); sup = nn; XNSF = ''; }
     const common = {jobNo: XCUR.jobNo, pay: XPAY, from: $('xFrom').value, supplier: sup, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim(), force: XFORCE ? 1 : '',
-      discount: Number($('xDisc').value) || 0, paid: Number($('xPaid').value) || 0, scanned: XSCAN};
+      discount: Number($('xDisc').value) || 0, paid: Number($('xPaid').value) || 0, scanned: XSCAN, v2: 1};
     if (lines.length > 1 || common.discount > 0) await ops('addExpenses', Object.assign({lines}, common));
-    else await ops('addExpense', Object.assign({item, cat: $('xCat').value, cost, qty: $('xQty').value, estId: $('xItem').dataset.estId || ''}, common));
+    else await ops('addExpense', Object.assign({item: lines[0].item, cat: lines[0].cat, cost: lines[0].cost, qty: lines[0].qty, estId: lines[0].estId}, common));
     XFORCE = 0; const no = XCUR.client + ' — ' + XCUR.car; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل' + (lines.length > 1 ? ' ' + lines.length + ' بنود' : ' المصروف') + ' على ' + no + ' ونزل على Asana';
   } catch(e) { const t = clean(e.message); const sm = t.match(/SIMILAR\|(.+)/); if (sm) { XNSF = $('xNsName').value.trim(); err('⚠️ فيه مورد اسمه «' + sm[1] + '» — لو هو نفسه اختاره من قايمة الموردين. لو ده مورد تاني فعلاً دوس «حفظ» تاني'); } else if (/تكرار:/.test(t) && !XFORCE) { XFORCE = 1; err(t + ' — لو ده بند تاني فعلاً دوس «حفظ» تاني'); } else err(t); }
   $('xSave').disabled = false;
