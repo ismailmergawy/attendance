@@ -144,7 +144,7 @@ li:last-child{border-bottom:0}
         </div>
         <div id="xFromBox"><label>اتدفع إزاي؟</label><div class="seg" id="xPay" style="grid-auto-flow:row;grid-template-columns:1fr 1fr"><button type="button" data-v="Cash" data-f="Ibrahim">🏦 تحويل من دكتور إبراهيم</button><button type="button" data-v="Cash" data-f="Custody">👜 من عهدتي</button><button type="button" data-v="Cash" data-f="Employee">💵 من جيبي</button><button type="button" data-v="Credit" data-f="">📒 أجل على المورد</button></div>
           <input type="hidden" id="xFrom" value=""><div class="muted" id="xPayHint" style="font-size:13px"></div></div>
-        <div id="xPartsC"><label for="xSup">المورد</label><select id="xSup"></select>
+        <div id="xPartsC"><label for="xSup">المورد</label><input id="xSupQ" placeholder="🔎 اكتب حرفين من اسم المورد" autocomplete="off" style="margin-bottom:6px"><select id="xSup"></select>
         <div id="xNew" hidden><div class="row2"><div><label for="xNsName">اسم المورد</label><input id="xNsName"></div><div><label for="xNsPhone">تليفونه (لو موجود)</label><input id="xNsPhone" inputmode="tel"></div></div></div></div>
         <label for="xNoRec">مفيش إيصال؟ اكتب ليه</label><input id="xNoRec">
         <label for="xNote">ملاحظة</label><input id="xNote">
@@ -569,8 +569,14 @@ function xMine(m){ xStl(m); const ul = $('xMine'); ul.textContent = '';
 function xFillSup(){ const s = $('xSup'); s.textContent = '';
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'اختار المورد'; s.append(o0);
   XSUPS.forEach(x => { const o = document.createElement('option'); o.value = x.name; o.textContent = x.name + (x.type ? ' — ' + x.type : ''); s.append(o); });
-  const on = document.createElement('option'); on.value = '__new'; on.textContent = '+ مورد جديد مش في القائمة'; s.append(on); $('xNew').hidden = true; }
+  const on = document.createElement('option'); on.value = '__new'; on.textContent = '+ مورد جديد مش في القائمة'; s.append(on); $('xNew').hidden = true; if ($('xSupQ')) $('xSupQ').value = ''; }
 $('xSup').onchange = () => { $('xNew').hidden = $('xSup').value !== '__new'; };
+// search: normalise Arabic spellings (أ/ا، ى/ي، ة/ه) and English case; one match → picked; none → «+ مورد جديد» with the name filled in
+const supK = t => String(t || '').toLowerCase().replace(/[ً-ْ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, '');
+$('xSupQ').addEventListener('input', () => { const q = supK($('xSupQ').value), s = $('xSup'); let n = 0, last = '';
+  [...s.options].forEach(o => { if (!o.value || o.value === '__new') { o.hidden = false; return; } const ok = !q || supK(o.textContent).includes(q); o.hidden = !ok; if (ok) { n++; last = o.value; } });
+  if (q && n === 1) s.value = last; else if (q && !n) { s.value = '__new'; $('xNsName').value = $('xSupQ').value.trim(); } else if (q && s.selectedOptions[0] && s.selectedOptions[0].hidden) s.value = '';
+  $('xNew').hidden = s.value !== '__new'; $('xSupQ').title = q ? (n ? n + ' مورد' : 'مش موجود — هيتسجل جديد') : ''; });
 function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
   $('xJob').textContent = j.client; $('xCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   ['xItem','xBrand','xCost','xNoRec','xNote','xNsName','xNsPhone'].forEach(i => $(i).value = ''); $('xBrandC').textContent = ''; $('xHint').textContent = ''; $('xQty').value = '1'; $('xCat').value = 'Parts';
@@ -768,7 +774,7 @@ $('xSave').onclick = async () => {
   if (!XREC && !$('xNoRec').value.trim()) return err('صوّر الإيصال، أو اكتب ليه مفيش إيصال');
   $('xSave').disabled = true; m.className = 'msg'; m.textContent = 'بيحفظ…';
   try {
-    if (sup === '__new') { const nn = $('xNsName').value.trim(); XSUPS = await ops('supplierAdd', {name: nn, phone: $('xNsPhone').value, type: 'قطع غيار', force: XNSF === nn ? 1 : 0}); sup = nn; XNSF = ''; }
+    if (sup === '__new') { const nn = $('xNsName').value.trim(); const ra = await ops('supplierAdd', {name: nn, phone: $('xNsPhone').value, type: 'قطع غيار', force: XNSF === nn ? 1 : 0, pick: 1}); XSUPS = ra.list; sup = ra.name; XNSF = ''; }
     const common = {jobNo: XCUR.jobNo, pay: XPAY, from: $('xFrom').value, supplier: sup, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim(), force: XFORCE ? 1 : '',
       discount: Number($('xDisc').value) || 0, paid: Number($('xPaid').value) || 0, scanned: XSCAN, v2: 1};
     if (lines.length > 1 || common.discount > 0) await ops('addExpenses', Object.assign({lines}, common));
