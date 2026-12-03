@@ -143,7 +143,8 @@ li:last-child{border-bottom:0}
         <div id="xDiscBox" hidden><div class="row2"><div><label for="xDisc">الخصم</label><input id="xDisc" inputmode="decimal"></div><div><label for="xPaid">المدفوع فعلاً</label><input id="xPaid" inputmode="decimal"></div></div></div>
         </div>
         <div id="xFromBox"><label>اتدفع إزاي؟</label><div class="seg" id="xPay" style="grid-auto-flow:row;grid-template-columns:1fr 1fr"><button type="button" data-v="Cash" data-f="Ibrahim">🏦 تحويل من دكتور إبراهيم</button><button type="button" data-v="Cash" data-f="Custody">👜 من عهدتي</button><button type="button" data-v="Cash" data-f="Employee">💵 من جيبي</button><button type="button" data-v="Credit" data-f="">📒 أجل على المورد</button></div>
-          <input type="hidden" id="xFrom" value=""><div class="muted" id="xPayHint" style="font-size:13px"></div></div>
+          <input type="hidden" id="xFrom" value=""><div class="muted" id="xPayHint" style="font-size:13px"></div>
+          <div id="xFeeBox" hidden><label for="xFee">🏦 حوّلت للمورد واتخصم منك رسوم تحويل؟ اكتبها هنا (بتتسجل على الشركة مش عليك)</label><input id="xFee" inputmode="decimal" placeholder="0"></div></div>
         <div id="xPartsC"><label for="xSup">المورد</label><input id="xSupQ" placeholder="🔎 اكتب حرفين من اسم المورد" autocomplete="off" style="margin-bottom:6px"><select id="xSup"></select>
         <div id="xNew" hidden><div class="row2"><div><label for="xNsName">اسم المورد</label><input id="xNsName"></div><div><label for="xNsPhone">تليفونه (لو موجود)</label><input id="xNsPhone" inputmode="tel"></div></div></div></div>
         <label for="xNoRec">مفيش إيصال؟ اكتب ليه</label><input id="xNoRec">
@@ -599,7 +600,7 @@ function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
       L.append(li); });
     const li = document.createElement('li'); li.style.cssText = 'display:flex;justify-content:space-between;padding:6px 0;border-top:2px solid var(--line);font-weight:700'; li.innerHTML = '<span>الإجمالي (' + r.length + ' بند)</span><span>' + t.toLocaleString('en-US') + '</span>'; L.append(li); })
    .catch(() => { L.innerHTML = '<li class="muted">ما قدرتش أجيب المصاريف — جرّب تاني</li>'; });
-  document.querySelectorAll('#xPay button').forEach(b => b.className = ''); $('xFrom').value = ''; $('xPayHint').textContent = ''; xFillSup();
+  document.querySelectorAll('#xPay button').forEach(b => b.className = ''); $('xFrom').value = ''; $('xPayHint').textContent = ''; $('xFeeBox').hidden = true; $('xFee').value = ''; xFillSup();
   const k = $('xJK'); k.textContent = ''; [['parts','🔩 قطع غيار / ورشة / حاجة من مورد']].concat(XJC.map(x => [x.key, ({tip:'💵 ',fuel:'⛽ ',transport:'🚕 ',test:'🧪 ',food:'🍽 ',wash:'🧽 '}[x.key]||'') + x.label + (x.internal ? ' (علينا)' : ' (على العميل)')]))
     .forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; k.append(op); }); k.value = 'parts'; xJKSync(); xView('form'); }
 function xJKSync(){ const quick = $('xJK').value !== 'parts'; $('xCostL').textContent = quick ? 'المبلغ' : 'سعر الوحدة';
@@ -731,7 +732,8 @@ $('xBack').onclick = () => { $('xPick').value = ''; xView('list'); };
 // one choice for how it was paid: Ibrahim's transfer (no cash with the team), the custody, his own pocket, or on the supplier's account
 const XPH = { Ibrahim: 'دكتور إبراهيم هيحوّل للمورد (أو ليك) ويعلّم إنه حوّل — مفيش كاش معاك.', Custody: 'من العهدة اللي معاك — هتتصفى مع دكتور إبراهيم.', Employee: 'دفعت من فلوسك — هتترد لك في التصفية.', '': 'على حساب المورد — دكتور إبراهيم بيسدده بعدين.' };
 document.querySelectorAll('#xPay button').forEach(b => b.onclick = () => { XPAY = b.dataset.v; $('xFrom').value = b.dataset.f;
-  document.querySelectorAll('#xPay button').forEach(x => x.className = x === b ? 'on' : ''); $('xPayHint').textContent = XPH[b.dataset.f] || ''; });
+  document.querySelectorAll('#xPay button').forEach(x => x.className = x === b ? 'on' : ''); $('xPayHint').textContent = XPH[b.dataset.f] || '';
+  $('xFeeBox').hidden = !(b.dataset.v === 'Cash' && (b.dataset.f === 'Custody' || b.dataset.f === 'Employee')); if ($('xFeeBox').hidden) $('xFee').value = ''; });
 // receipt photo: shrunk on the phone (max 1400px JPEG) so it uploads quickly
 $('xPhoto').onchange = function(){ const f = this.files && this.files[0]; XREC = null; $('xPrev').hidden = true; if (!f) return;
   const img = new Image(), url = URL.createObjectURL(f);
@@ -761,7 +763,7 @@ $('xSave').onclick = async () => {
   let sup = $('xSup').value;
   if (quick) { const cost = $('xCost').value.trim(); if (!(Number(cost) > 0)) return err('اكتب المبلغ'); if (!$('xFrom').value) return err('اختار اتدفع إزاي');
     $('xSave').disabled = true; m.className = 'msg'; m.textContent = 'بيحفظ…';
-    try { await ops('addExpense', {jobNo: XCUR.jobNo, kind, cost, from: $('xFrom').value, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim()});
+    try { await ops('addExpense', {jobNo: XCUR.jobNo, kind, cost, from: $('xFrom').value, xferFee: $('xFee').value.trim(), note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim()});
       const no = XCUR.client + ' — ' + XCUR.car; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل على ' + no; }
     catch(e) { err(clean(e.message)); }
     $('xSave').disabled = false; return; }
@@ -784,7 +786,7 @@ $('xSave').onclick = async () => {
   $('xSave').disabled = true; m.className = 'msg'; m.textContent = 'بيحفظ…';
   try {
     if (sup === '__new') { const nn = $('xNsName').value.trim(); const ra = await ops('supplierAdd', {name: nn, phone: $('xNsPhone').value, type: 'قطع غيار', force: XNSF === nn ? 1 : 0, pick: 1}); XSUPS = ra.list; sup = ra.name; XNSF = ''; }
-    const common = {jobNo: XCUR.jobNo, pay: XPAY, from: $('xFrom').value, supplier: sup, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim(), force: XFORCE ? 1 : '',
+    const common = {jobNo: XCUR.jobNo, pay: XPAY, from: $('xFrom').value, xferFee: $('xFee').value.trim(), supplier: sup, note: $('xNote').value.trim(), receipt: XREC, noReceipt: XREC ? '' : $('xNoRec').value.trim(), force: XFORCE ? 1 : '',
       discount: Number($('xDisc').value) || 0, paid: Number($('xPaid').value) || 0, scanned: XSCAN, v2: 1};
     if (lines.length > 1 || common.discount > 0) await ops('addExpenses', Object.assign({lines}, common));
     else await ops('addExpense', Object.assign({item: lines[0].item, cat: lines[0].cat, cost: lines[0].cost, qty: lines[0].qty, estId: lines[0].estId}, common));
