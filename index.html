@@ -577,13 +577,18 @@ $('xSupQ').addEventListener('input', () => { const q = supK($('xSupQ').value), s
   [...s.options].forEach(o => { if (!o.value || o.value === '__new') { o.hidden = false; return; } const ok = !q || supK(o.textContent).includes(q); o.hidden = !ok; if (ok) { n++; last = o.value; } });
   if (q && n === 1) s.value = last; else if (q && !n) { s.value = '__new'; $('xNsName').value = $('xSupQ').value.trim(); } else if (q && s.selectedOptions[0] && s.selectedOptions[0].hidden) s.value = '';
   $('xNew').hidden = s.value !== '__new'; $('xSupQ').title = q ? (n ? n + ' مورد' : 'مش موجود — هيتسجل جديد') : ''; });
+// already recorded on this car? — same part (first two words, brand / spelling aside) → warn while typing and ask once more before saving
+let XDONE = [];
+const dupK = t => String(t || '').replace(/\(.*?\)|（.*?）/g, ' ').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ء/g, '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
+function xDupOf(item){ const k = dupK(item); if (k.length < 3) return []; return XDONE.filter(e => e.cost > 0 && dupK(String(e.item).replace(/^↩ مرتجع: /, '')) === k); }
+function xDupLine(d){ return d.slice(0, 2).map(e => e.date.slice(5).split('-').reverse().join('/') + ' · ' + e.item + ' · ' + Number(e.cost).toLocaleString('en-US') + ' · ' + e.pay + ' · ' + e.by).join('\n'); }
 function xOpen(j){ XCUR = j; XPAY = ''; XREC = null; XFORCE = 0;
   $('xJob').textContent = j.client; $('xCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   ['xItem','xBrand','xCost','xNoRec','xNote','xNsName','xNsPhone'].forEach(i => $(i).value = ''); $('xBrandC').textContent = ''; $('xHint').textContent = ''; $('xQty').value = '1'; $('xCat').value = 'Parts';
   $('xPhoto').value = ''; $('xPrev').hidden = true; $('xMsg').textContent = ''; $('xMore').textContent = ''; $('xScan').textContent = ''; XSCAN = 0; $('xDisc').value = ''; $('xPaid').value = ''; $('xDiscBox').hidden = true; delete $('xItem').dataset.hide; xTot();
   delete $('xItem').dataset.estId; xEstRender(j);
   const L = $('xDoneL'); L.innerHTML = '<li class="muted">بيحمّل…</li>';
-  ops('jobExps', j.jobNo).then(r => { L.textContent = ''; if (!r.length) { L.innerHTML = '<li class="muted">لسه مفيش مصاريف متسجلة على العربية دي</li>'; return; }
+  XDONE = []; ops('jobExps', j.jobNo).then(r => { XDONE = r; L.textContent = ''; if (!r.length) { L.innerHTML = '<li class="muted">لسه مفيش مصاريف متسجلة على العربية دي</li>'; return; }
     let t = 0; r.forEach(e => { t += e.cost; const li = document.createElement('li'); li.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14px';
       const a = document.createElement('span'); a.style.cssText = 'flex:1;min-width:0'; a.textContent = e.date.slice(5).split('-').reverse().join('/') + ' · ' + e.item + (e.qty > 1 ? ' × ' + e.qty : '') + (e.supplier ? ' · ' + e.supplier : '') + ' · ' + e.pay + ' · ' + e.by + (e.returned ? ' · رجع منه ' + Number(e.returned).toLocaleString('en-US') : '');
       const b = document.createElement('b'); b.textContent = Number(e.cost).toLocaleString('en-US'); if (e.cost < 0) b.style.color = '#1E7B4F'; li.append(a, b);
@@ -748,6 +753,8 @@ async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s
   if (R.supplierMatch && [...$('xSup').options].some(o => o.value === R.supplierMatch)) { $('xSup').value = R.supplierMatch; $('xNew').hidden = true; }
   XSCAN = 1; xTot(); xEstMark();
   s.className = 'msg ok'; s.textContent = '✓ اتقرا ' + R.lines.length + ' بند' + (R.discount ? ' وخصم ' + money0(R.discount) : '') + ' — المدفوع ' + money0(R.paid) + '. راجعهم على الإيصال' + (R.supplierMatch ? '' : (R.supplier ? '، واختار المورد (مكتوب «' + R.supplier + '»)' : '، واختار المورد')) + (R.balanced ? '' : ' ⚠️ الأرقام مش راكبة على بعض — راجع كويس'); }
+$('xItem').addEventListener('input', () => { clearTimeout(xItem._d); xItem._d = setTimeout(() => { const d = xDupOf($('xItem').value), w = $('xDupW') || (() => { const x = document.createElement('div'); x.id = 'xDupW'; x.className = 'msg err'; $('xItem').after(x); return x; })();
+  w.textContent = d.length ? '⚠️ اتسجل قبل كده على العربية دي:\n' + xDupLine(d) + '\nلو ده مصروف جديد فعلاً كمّل عادي.' : ''; w.style.whiteSpace = 'pre-line'; }, 400); });
 $('xSave').onclick = async () => {
   const m = $('xMsg'), err = t => { m.className = 'msg err'; m.textContent = t; };
   const kind = $('xJK').value, quick = kind !== 'parts';
@@ -758,7 +765,9 @@ $('xSave').onclick = async () => {
       const no = XCUR.client + ' — ' + XCUR.car; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل على ' + no; }
     catch(e) { err(clean(e.message)); }
     $('xSave').disabled = false; return; }
-  const lines = xLines(); for (let i = 0; i < lines.length; i++) { const L = lines[i], pre = lines.length > 1 ? 'بند ' + (i + 1) + ': ' : '';
+  const lines = xLines();
+  { const dd = lines.map(L => xDupOf(L.item)).filter(d => d.length)[0]; if (dd && !confirm_('⚠️ «' + dd[0].item + '» اتسجل قبل كده على العربية دي:\n' + xDupLine(dd) + '\nلو ده مصروف جديد فعلاً (مش نفس اللي اتسجل) دوس «حفظ» تاني.', 'dup')) return; }
+  for (let i = 0; i < lines.length; i++) { const L = lines[i], pre = lines.length > 1 ? 'بند ' + (i + 1) + ': ' : '';
     if (!L.item) return err(pre + 'اكتب القطعة / الشغل'); if (!(Number(L.unit) > 0)) return err(pre + 'اكتب سعر الوحدة'); if (!(Number(L.qty) > 0)) return err(pre + 'اكتب العدد');
     if (L.cat === 'Parts' && !L.estId && !/[()（）]/.test(L.item)) return err(pre + '«' + L.item + '» — اكتب الماركة أو بلد المنشأ (اصلي، استيراد، Bosch، كوري…)');
     // the mistakes we keep seeing in review
