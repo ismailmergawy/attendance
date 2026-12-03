@@ -1071,6 +1071,43 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
   new MutationObserver(() => { const on = !$('login') || $('login').hidden; if (!on) { btn.hidden = true; box.hidden = true; } else if (box.hidden) btn.hidden = false; }).observe($('login'), { attributes: true, attributeFilter: ['hidden'] });
   if ($('login').hidden) btn.hidden = false;
 })();
+// 💡 when the app shows a red error while someone is filling something in, explain right under it what to do (same helper, short answer)
+(function () {
+  const seen = new Map(); let cache = {}; try { cache = JSON.parse(localStorage.getItem('hcErr') || '{}'); } catch (e) {}
+  const skip = /اتصال|الإنترنت|الرقم السري|PIN|بيحمّل|جرّب تاني/;   // network / login messages need no explaining
+  const ctxOf = m => {
+    const card = m.closest('form, .card, section') || document.body;
+    const title = ([...card.querySelectorAll('h2, h3')].find(h => h.offsetParent !== null) || {}).textContent || '';
+    const vals = [];
+    card.querySelectorAll('input, select, textarea').forEach(f => {
+      if (f.type === 'password' || f.type === 'file' || f.type === 'hidden' || /pin/i.test(f.id) || f.offsetParent === null) return;
+      const v = f.tagName === 'SELECT' ? (f.selectedOptions[0] ? f.selectedOptions[0].textContent : '') : f.value; if (!String(v || '').trim()) return;
+      const lab = (f.id && document.querySelector('label[for="' + f.id + '"]')) || (f.closest('label')) || null;
+      vals.push(((lab && lab.textContent.trim()) || f.placeholder || f.id || '').slice(0, 30) + ': ' + String(v).trim().slice(0, 60));
+    });
+    return { title: title.trim().slice(0, 60), vals: vals.slice(0, 12).join(' | ') };
+  };
+  const explain = async m => {
+    const msg = m.textContent.trim(); if (!msg || msg.length < 6 || skip.test(msg)) return;
+    let box = m.nextElementSibling; if (!box || !box.classList.contains('hcTip')) { box = el('div', '', 'hcTip'); box.style.cssText = 'margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--accent);line-height:1.7;white-space:pre-wrap;font-size:.95em'; m.after(box); }
+    const C = ctxOf(m), key = msg + '|' + C.title;
+    if (cache[key]) { box.textContent = '💡 ' + cache[key]; box.hidden = false; return; }
+    if (seen.get(key)) return; seen.set(key, 1);
+    box.textContent = '💡 بشوف تعمل إيه…'; box.hidden = false;
+    try { const r = await ops('helpAsk', { auto: 1, text: 'السيستم طلّعلي الرسالة دي: «' + msg + '»\nأنا في: ' + (C.title || 'الأبلكيشن') + '\nاللي كتبته: ' + (C.vals || '—') + '\nأعمل إيه عشان أكمل؟' });
+      if (!r.answer) { box.hidden = true; return; } box.textContent = '💡 ' + r.answer; cache[key] = r.answer; const ks = Object.keys(cache); if (ks.length > 60) delete cache[ks[0]];
+      try { localStorage.setItem('hcErr', JSON.stringify(cache)); } catch (e) {} }
+    catch (e) { box.hidden = true; }
+  };
+  const timers = new WeakMap();
+  const watch = m => new MutationObserver(() => {
+    clearTimeout(timers.get(m)); const tip = m.nextElementSibling && m.nextElementSibling.classList.contains('hcTip') ? m.nextElementSibling : null;
+    if (!m.classList.contains('err') || !m.textContent.trim()) { if (tip) tip.hidden = true; return; }
+    if (tip) tip.hidden = true; timers.set(m, setTimeout(() => explain(m), 700));
+  }).observe(m, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  document.querySelectorAll('.msg').forEach(watch);
+  new MutationObserver(ms => ms.forEach(x => x.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.classList && n.classList.contains('msg')) watch(n); n.querySelectorAll && n.querySelectorAll('.msg').forEach(watch); }))).observe(document.body, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>
