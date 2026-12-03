@@ -309,12 +309,18 @@ const LBL = {Annual:'Annual',Casual:'Casual',Sick:'Sick',EarlyLeave:'يمشي ب
 const ST = {Pending:'مستني',Approved:'اتوافق',Rejected:'اترفض'};
 let PIN = null, busy = false;
 function t12(s){ const m = String(s||'').match(/^(\d{1,2}):(\d{2})$/); if (!m) return s; const h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
-const API = 'https://script.google.com/macros/s/AKfycbyDWEWwOxTNfRb5opdWhLbDNS3Ts7_noBkWLvKJizIyixA7dbG-3bQrvnOLku5VVT4e/exec';
+// the system moved to its own server: once Google answers «moved», every call goes there from then on (remembered on this phone)
+const SRV_KEY = 'lvms_srv';
+function srvGet(){ try { return localStorage.getItem(SRV_KEY) || ''; } catch(e){ return ''; } }
+function srvSet(u){ try { localStorage.setItem(SRV_KEY, u); } catch(e){} }
+let API = srvGet() ? srvGet() + '/hr/exec' : 'https://script.google.com/macros/s/AKfycbyDWEWwOxTNfRb5opdWhLbDNS3Ts7_noBkWLvKJizIyixA7dbG-3bQrvnOLku5VVT4e/exec';
+function moved(j){ if (!j || !j.moved) return false; const base = String(j.moved).replace(/\/(hr\/)?exec$/, ''); if (!/^https:\/\//.test(base) || base === srvGet()) return false;
+  srvSet(base); API = base + '/hr/exec'; OPS = base + '/exec'; return true; }
 async function call(fn, ...args){
   let r;
   try { r = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args})}); }
   catch(e){ throw new Error('مفيش اتصال بالإنترنت، جرب تاني'); }
-  const j = await r.json(); if (!j.ok) throw new Error(j.error); return j.data;
+  const j = await r.json(); if (!j.ok) { if (moved(j)) return call(fn, ...args); throw new Error(j.error); } return j.data;
 }
 function getPin(){ try { return localStorage.getItem('lvms_pin'); } catch(e){ return null; } }
 function savePin(p){ try { p ? localStorage.setItem('lvms_pin', p) : localStorage.removeItem('lvms_pin'); } catch(e){} }
@@ -508,13 +514,13 @@ function salShow(r){ const B = $('salBox'); B.textContent = ''; B.className = ''
 $('salGo').onclick = async () => { $('salBox').textContent = 'بيحمّل…'; try { salShow(await ops('mySalary')); $('salGo').textContent = '↻'; } catch(e){ $('salBox').textContent = clean(e.message); } };
 
 /* ---------- expenses: saved in the Operations system and posted on the job's Asana task ---------- */
-const OPS = 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
+let OPS = srvGet() ? srvGet() + '/exec' : 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
 let PF = [];
 async function ops(fn, ...args){
   let r; const t0 = Date.now();
   try { r = await fetch(OPS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({pin: PIN, fn, args})}); }
   catch(e){ throw new Error('مفيش اتصال بالإنترنت، جرب تاني'); }
-  const j = await r.json(); if (fn !== 'tick') { PF.push([fn, Date.now() - t0]); if (PF.length > 300) PF.shift(); } if (!j.ok) throw new Error(j.error); return j.data;
+  const j = await r.json(); if (fn !== 'tick') { PF.push([fn, Date.now() - t0]); if (PF.length > 300) PF.shift(); } if (!j.ok) { if (moved(j)) return ops(fn, ...args); throw new Error(j.error); } return j.data;
 }
 let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PREC = null, XJC = [], XDEALS = null, DREC = null;
 function tab(t){ TAB = t; $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
