@@ -35,7 +35,11 @@ button:disabled{opacity:.6}
 </div>
 <script src="push.js"></script>
 <script>
-const OPS = 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
+// the system moved to its own server: once Google answers «moved», calls go there (remembered on this device)
+function srvGet(){ try { return localStorage.getItem('lvms_srv') || ''; } catch(e){ return ''; } }
+function moved(j){ if (!j || !j.moved) return false; const base = String(j.moved).replace(/\/(hr\/)?exec$/, ''); if (!/^https:\/\//.test(base) || base + '/exec' === OPS) return false;
+  try { localStorage.setItem('lvms_srv', base); } catch(e){} OPS = base + '/exec'; return true; }
+let OPS = srvGet() ? srvGet() + '/exec' : 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
 let PIN = null; try { PIN = localStorage.getItem('alertsPin'); } catch (e) {}
 const $ = id => document.getElementById(id), B = $('body'), M = $('msg');
 const say = (t, bad) => { M.className = 'msg ' + (bad ? 'err' : 'ok'); M.textContent = t; };
@@ -43,7 +47,7 @@ const el = (tag, txt, cls) => { const x = document.createElement(tag); if (txt) 
 async function call(fn, args) {
   let r; try { r = await fetch(OPS, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin: PIN, fn: fn, args: args === undefined ? [] : [args] }) }); }
   catch (e) { throw new Error('مفيش اتصال بالإنترنت'); }
-  const j = await r.json(); if (!j.ok) throw new Error(j.error); return j.data;
+  const j = await r.json(); if (!j.ok) { if (moved(j)) return call(fn, args); throw new Error(j.error); } return j.data;
 }
 const btn = (t, f, cls) => { const b = el('button', t, cls); b.onclick = async () => { b.disabled = true; M.textContent = ''; try { await f(); } catch (e) { say(e.message, true); } b.disabled = false; }; return b; };
 function login() {

@@ -44,7 +44,11 @@ iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:10px;ba
   <iframe id="view" title="الملف" hidden></iframe>
 </div>
 <script>
-const OPS = 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
+// the system moved to its own server: once Google answers «moved», calls go there (remembered on this device)
+function srvGet(){ try { return localStorage.getItem('lvms_srv') || ''; } catch(e){ return ''; } }
+function moved(j){ if (!j || !j.moved) return false; const base = String(j.moved).replace(/\/(hr\/)?exec$/, ''); if (!/^https:\/\//.test(base) || base + '/exec' === OPS) return false;
+  try { localStorage.setItem('lvms_srv', base); } catch(e){} OPS = base + '/exec'; return true; }
+let OPS = srvGet() ? srvGet() + '/exec' : 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
 const $ = id => document.getElementById(id);
 let FILE = null, URLX = null;
 function msg(t, err){ $('msg').textContent = t; $('msg').className = 'msg' + (err ? ' err' : ''); }
@@ -52,7 +56,7 @@ async function load(){
   const t = location.hash.replace('#', '');
   try {
     const r = await fetch(OPS, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn: 'docGet', t})});
-    const j = await r.json(); if (!j.ok) throw new Error(j.error);
+    const j = await r.json(); if (!j.ok) { if (moved(j)) return load(); throw new Error(j.error); }
     if (j.data.files) return pack(j.data);
     const bin = atob(j.data.b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
     FILE = new File([a], j.data.name, {type: 'application/pdf'}); URLX = URL.createObjectURL(FILE);
