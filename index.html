@@ -1125,6 +1125,53 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
   document.querySelectorAll('.msg').forEach(watch);
   new MutationObserver(ms => ms.forEach(x => x.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.classList && n.classList.contains('msg')) watch(n); n.querySelectorAll && n.querySelectorAll('.msg').forEach(watch); }))).observe(document.body, { childList: true, subtree: true });
 })();
+// 🛠 «مشكلة في السيستم؟» — goes to the support agent with what was on the screen (tab, the form he was filling, the last red errors)
+(function () {
+  const ERR = []; const log = t => { t = String(t || '').trim(); if (!t || (ERR.length && ERR[ERR.length - 1][1] === t)) return; ERR.push([new Date().toTimeString().slice(0, 8), t.slice(0, 300)]); if (ERR.length > 8) ERR.shift(); };
+  const w = m => new MutationObserver(() => { if (m.classList.contains('err')) log(m.textContent); }).observe(m, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  document.querySelectorAll('.msg').forEach(w);
+  new MutationObserver(ms => ms.forEach(x => x.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.classList && n.classList.contains('msg')) w(n); n.querySelectorAll && n.querySelectorAll('.msg').forEach(w); }))).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('error', e => log('JS: ' + (e.message || '') + ' @' + (e.lineno || '')));
+  const formVals = () => { const sec = [...document.querySelectorAll('section, .card')].filter(s => s.offsetParent !== null && s.querySelector('input,select,textarea')); const out = [];
+    sec.slice(0, 3).forEach(card => card.querySelectorAll('input, select, textarea').forEach(f => { if (f.type === 'password' || f.type === 'file' || f.type === 'hidden' || /pin/i.test(f.id) || f.offsetParent === null) return;
+      const v = f.tagName === 'SELECT' ? (f.selectedOptions[0] ? f.selectedOptions[0].textContent : '') : (f.type === 'checkbox' ? (f.checked ? '✓' : '') : f.value); if (!String(v || '').trim()) return;
+      const lab = (f.id && document.querySelector('label[for="' + f.id + '"]')) || f.closest('label'); out.push(((lab && lab.textContent.trim()) || f.placeholder || f.id || '').slice(0, 30) + ': ' + String(v).trim().slice(0, 80)); }));
+    return out.slice(0, 25); };
+  const ctx = () => ({ app: 'staff', page: (typeof TAB !== 'undefined' ? TAB : '') + ' — ' + (([...document.querySelectorAll('h2')].find(h => h.offsetParent !== null) || {}).textContent || '').trim().slice(0, 40), errors: ERR.slice(-6), form: formVals(), calls: (typeof PF !== 'undefined' ? PF.slice(-12) : []), ua: navigator.userAgent.slice(0, 140), w: innerWidth, at: new Date().toISOString() });
+  const shrink = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .72).split(',')[1]); }; im.onerror = rej; im.src = r.result; }; r.onerror = rej; r.readAsDataURL(file); });
+  const st = document.createElement('style');
+  st.textContent = '#spBtn{position:fixed;inset-inline-end:max(14px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;border-radius:999px;padding:12px 16px;box-shadow:0 4px 14px rgba(0,0,0,.25);width:auto!important}' +
+    '#spBox{position:fixed;inset-inline:max(10px,env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));top:max(60px,env(safe-area-inset-top));z-index:61;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}' +
+    '#spBody{flex:1;overflow:auto;padding:12px}#spBox button{width:auto!important;margin:4px 4px 0 0!important}#spBox textarea{width:100%;min-height:90px}' +
+    '.spT{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.spM{margin:6px 0;padding:7px 10px;border-radius:10px;line-height:1.7;white-space:pre-wrap;background:var(--bg)}.spA{border:1px solid var(--accent)}';
+  document.head.append(st);
+  const btn = el('button', '🛠 مشكلة؟', 'btn ghost'); btn.id = 'spBtn'; btn.type = 'button'; btn.hidden = true; document.body.append(btn);
+  const box = el('div'); box.id = 'spBox'; box.hidden = true; document.body.append(box);
+  const head = el('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)';
+  const xb = cbtn('✕', 'ghost', () => { box.hidden = true; btn.hidden = false; }); head.append(el('b', '🛠 مشكلة في السيستم / طلب تعديل'), xb);
+  const body = el('div'); body.id = 'spBody'; box.append(head, body);
+  let C0 = null;
+  const reply = async (id, q) => { try { draw(await ops('ticketReply', id, q)); } catch (e) { alertMsg(clean(e.message)); } };
+  const alertMsg = t => { const m = el('div', t, 'msg err'); body.prepend(m); };
+  const answerBox = (t, pre) => { const ta = el('textarea'); ta.value = pre || ''; const s = cbtn('ابعت الرد', '', () => reply(t.id, { text: ta.value })); const d = el('div'); d.append(ta, s); return d; };
+  function draw(D) { body.textContent = '';
+    body.append(el('div', 'اكتب اللي حصل بكلامك — السيستم بيبعت معاه الشاشة اللي كنت فيها واللي كنت كاتبه وآخر غلطة ظهرتلك. الدعم الفني بيرد هنا.', 'muted'));
+    const ta = el('textarea'); ta.placeholder = 'مثلاً: بدوس «حفظ المصروف» بيقولي …'; const ph = el('input'); ph.type = 'file'; ph.accept = 'image/*';
+    const pl = el('div', '📷 صورة الشاشة (اختياري)', 'muted'); pl.style.marginTop = '6px';
+    const s = cbtn('ابعت', '', async () => { s.disabled = true; s.textContent = 'بيتبعت…'; try { const q = { text: ta.value, page: C0.page, ctx: C0 }; if (ph.files && ph.files[0]) q.photo = { data: await shrink(ph.files[0]), mime: 'image/jpeg' }; draw(await ops('ticketAdd', q)); } catch (e) { s.disabled = false; s.textContent = 'ابعت'; alertMsg(clean(e.message)); } });
+    body.append(ta, pl, ph, s);
+    (D.list || []).forEach(t => { const c = el('div', null, 'spT'); c.append(el('div', t.at + ' · ' + t.statusTxt, t.unseen ? '' : 'muted'));
+      t.thread.forEach(m => { const d = el('div', null, 'spM' + (m.from === 'agent' ? ' spA' : '')); d.append(el('b', (m.from === 'agent' ? '🛠 الدعم الفني' : m.from === 'owner' ? 'إسماعيل' : 'أنا') + ': '), document.createTextNode(m.text)); c.append(d);
+        if (m.options && m.options.length && t.status === 'Asked') m.options.forEach(o => c.append(cbtn(o, 'ghost', () => reply(t.id, { text: o })))); });
+      if (t.status !== 'Closed') { if (t.status === 'Fixed' || t.status === 'Instant') { c.append(cbtn('✅ اتحلت', '', () => reply(t.id, { solved: true })), cbtn('لأ، لسه', 'ghost', () => c.append(answerBox(t, 'لسه المشكلة موجودة: ')))); }
+        else c.append(cbtn('✍️ رد / زوّد تفاصيل', 'ghost', () => c.append(answerBox(t)))); }
+      body.append(c); });
+    if (D.unseen) ops('ticketSeen').then(badge).catch(() => {}); }
+  const badge = () => { if (!PIN) return; ops('ticketMine').then(D => { btn.textContent = D.unseen ? '🛠 ' + D.unseen + ' رد جديد' : '🛠 مشكلة؟'; btn.className = 'btn ' + (D.unseen ? '' : 'ghost'); }).catch(() => {}); };
+  btn.onclick = async () => { C0 = ctx(); box.hidden = false; btn.hidden = true; body.textContent = '…'; let D = { list: [] }; try { D = await ops('ticketMine'); } catch (e) {} draw(D); };
+  new MutationObserver(() => { const on = !$('login') || $('login').hidden; if (!on) { btn.hidden = true; box.hidden = true; } else if (box.hidden) { btn.hidden = false; badge(); } }).observe($('login'), { attributes: true, attributeFilter: ['hidden'] });
+  if ($('login').hidden) { btn.hidden = false; setTimeout(badge, 4000); } setInterval(badge, 5 * 60000);
+})();
 </script>
 </body>
 </html>
