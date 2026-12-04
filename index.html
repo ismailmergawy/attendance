@@ -1172,6 +1172,43 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
   new MutationObserver(() => { const on = !$('login') || $('login').hidden; if (!on) { btn.hidden = true; box.hidden = true; } else if (box.hidden) { btn.hidden = false; badge(); } }).observe($('login'), { attributes: true, attributeFilter: ['hidden'] });
   if ($('login').hidden) { btn.hidden = false; setTimeout(badge, 4000); } setInterval(badge, 5 * 60000);
 })();
+// 📬 inbox + bell: every notice (late, forgot check-out, pay, requests, support replies…) stays here; deleting hides it from him only
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '#ibBtn{position:fixed;top:max(10px,env(safe-area-inset-top));inset-inline-end:max(12px,env(safe-area-inset-right));z-index:55;border-radius:999px;padding:8px 14px;width:auto!important;box-shadow:0 3px 10px rgba(0,0,0,.25)}' +
+    '#ibBox{position:fixed;inset-inline:max(10px,env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));top:max(56px,env(safe-area-inset-top));z-index:62;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}' +
+    '#ibBody{flex:1;overflow:auto;padding:10px 12px}#ibBox button{width:auto!important;margin:4px 4px 0 0!important;padding:7px 12px}.ibM{padding:10px 8px;border-bottom:1px solid var(--line)}.ibM.new{background:var(--bg);border-radius:10px}.ibT{font-weight:600}.ibM.new .ibT{font-weight:800}.ibB{white-space:pre-wrap;line-height:1.7;margin-top:4px}';
+  document.head.append(st);
+  const btn = el('button', '🔔', 'btn ghost'); btn.id = 'ibBtn'; btn.type = 'button'; btn.hidden = true; document.body.append(btn);
+  const box = el('div'); box.id = 'ibBox'; box.hidden = true; document.body.append(box);
+  const head = el('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)';
+  head.append(el('b', '📬 الرسايل'), cbtn('✕', 'ghost', () => { box.hidden = true; btn.hidden = false; badge(); }));
+  const tabs = el('div'); tabs.style.cssText = 'display:flex;gap:6px;padding:8px 12px 0';
+  const body = el('div'); body.id = 'ibBody'; box.append(head, tabs, body);
+  let BOX = 'all', N = 0;
+  const badge = () => { if (!PIN) return; ops('inboxCount').then(r => { N = r.unread || 0; btn.textContent = N ? '🔔 ' + N : '🔔'; btn.className = 'btn ' + (N ? '' : 'ghost'); }).catch(() => {}); };
+  const go = link => { link = String(link || ''); box.hidden = true; btn.hidden = false;
+    if (/^ticket:/.test(link)) { const s = $('spBtn'); if (s) s.click(); }
+    else if (/^page:money/.test(link)) { try { tab('att'); const g = $('salGo'); if (g) { g.scrollIntoView({ block: 'center' }); g.click(); } } catch (e) {} } };
+  async function draw() { tabs.textContent = ''; [['all', 'الكل'], ['unread', 'غير مقروء'], ['mine', '📝 اللي عملته']].forEach(([k, t]) => tabs.append(cbtn(t, BOX === k ? '' : 'ghost', () => { BOX = k; draw(); })));
+    body.textContent = '…';
+    try {
+      if (BOX === 'mine') { const A = await ops('myActivity'); body.textContent = ''; if (!A.list.length) body.append(el('div', 'لسه مفيش حاجة متسجلة باسمك', 'muted'));
+        A.list.forEach(a => { const c = el('div', null, 'ibM'); c.append(el('div', a.at, 'muted'), el('div', a.what, 'ibB')); if (a.state) c.append(el('div', a.state, 'muted')); if (a.link) c.append(cbtn('افتح', 'ghost', () => go(a.link))); body.append(c); }); return; }
+      const D = await ops('inboxList', { box: BOX }); body.textContent = ''; N = D.unread;
+      if (D.unread) body.append(cbtn('✓ علّم الكل مقروء', 'ghost', async () => { await ops('inboxRead', 'all'); badge(); draw(); }));
+      if (!D.list.length) body.append(el('div', BOX === 'unread' ? 'مفيش رسايل جديدة 👍' : 'الصندوق فاضي', 'muted'));
+      D.list.forEach(m => { const c = el('div', null, 'ibM' + (m.unread ? ' new' : '')); c.append(el('div', m.title, 'ibT'), el('div', m.from + ' · ' + m.at, 'muted'));
+        if (m.body) c.append(el('div', m.body, 'ibB'));
+        if (m.link) c.append(cbtn('افتح', '', () => { if (m.unread) ops('inboxRead', [m.id]).then(badge); go(m.link); }));
+        if (m.unread) c.append(cbtn('✓ مقروء', 'ghost', async () => { await ops('inboxRead', [m.id]); badge(); draw(); }));
+        c.append(cbtn('🗑', 'ghost', async () => { await ops('inboxDel', [m.id]); badge(); draw(); }));
+        body.append(c); });
+    } catch (e) { body.textContent = clean(e.message); } }
+  btn.onclick = () => { BOX = N ? 'unread' : 'all'; box.hidden = false; btn.hidden = true; draw(); };
+  new MutationObserver(() => { const on = !$('login') || $('login').hidden; if (!on) { btn.hidden = true; box.hidden = true; } else if (box.hidden) { btn.hidden = false; badge(); } }).observe($('login'), { attributes: true, attributeFilter: ['hidden'] });
+  if ($('login').hidden) { btn.hidden = false; setTimeout(badge, 2500); } setInterval(badge, 60000);
+})();
 </script>
 </body>
 </html>
