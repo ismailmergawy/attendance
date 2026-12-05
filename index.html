@@ -774,6 +774,13 @@ $('xSave').onclick = async () => {
     catch(e) { err(clean(e.message)); }
     $('xSave').disabled = false; return; }
   const lines = xLines();
+  // 🏠 «Luxury» = work we did ourselves: no price, no payment, no receipt — it goes on the invoice with cost 0
+  if (/^\s*(luxury|لاكشري|لكشري)\s*$/i.test(sup)) { const ls = lines.filter(L => L.item || L.estId); if (!ls.length || ls.some(L => !L.item)) return err('اكتب الشغل اللي اتعمل');
+    $('xSave').disabled = true; m.className = 'msg'; m.textContent = 'بيحفظ…';
+    try { await ops('addExpenses', { jobNo: XCUR.jobNo, supplier: sup, lines: ls.map(L => ({ item: L.item, qty: L.qty, cat: L.cat, estId: L.estId })), note: $('xNote').value.trim() });
+      const no = XCUR.client + ' — ' + XCUR.car; await xLoad(); $('xListMsg').className = 'msg ok'; $('xListMsg').textContent = '✓ اتسجل شغل Luxury (من غير تكلفة) على ' + no; }
+    catch(e) { err(clean(e.message)); }
+    $('xSave').disabled = false; return; }
   { const dd = lines.map(L => xDupOf(L.item)).filter(d => d.length)[0]; if (dd && !confirm_('⚠️ «' + dd[0].item + '» اتسجل قبل كده على العربية دي:\n' + xDupLine(dd) + '\nلو ده مصروف جديد فعلاً (مش نفس اللي اتسجل) دوس «حفظ» تاني.', 'dup')) return; }
   for (let i = 0; i < lines.length; i++) { const L = lines[i], pre = lines.length > 1 ? 'بند ' + (i + 1) + ': ' : '';
     if (!L.item) return err(pre + 'اكتب القطعة / الشغل'); if (!(Number(L.unit) > 0)) return err(pre + 'اكتب سعر الوحدة'); if (!(Number(L.qty) > 0)) return err(pre + 'اكتب العدد');
