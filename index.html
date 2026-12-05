@@ -880,7 +880,7 @@ function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display
   const iI = inp('البند', x.item), iQ = inp('العدد', x.qty, 1), iC = inp('المبلغ الإجمالي للسطر', x.cost, 1), iS = inp('المورد', x.supplier);
   { const uh = el('div', '', 'muted'); uh.style.fontSize = '13px'; const uu = () => { const q = Number(iQ.value) || 1, t = Number(iC.value) || 0; uh.textContent = q > 1 && t ? 'سعر الوحدة = ' + money0(t / q) + ' (الإجمالي ثابت — لو الوحدة هي اللي غلط عدّل الإجمالي)' : ''; }; iQ.addEventListener('input', uu); iC.addEventListener('input', uu); uu(); ed.append(uh); }
   const m = el('div', null, 'msg'), a = el('div', null, 'acts'); a.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-  const save = cbtn('حفظ + اعتمد', '', async () => { try { save.disabled = true; await ops('expReviewSave', x.id, { item: iI.value, qty: iQ.value, cost: iC.value, supplier: iS.value }); await ops('expApprove', [x.id]); rDone(x, c, 'اتصلح واتعتمد'); } catch(e){ m.textContent = clean(e.message); m.className = 'msg err'; save.disabled = false; } });
+  const save = cbtn('حفظ', '', async () => { try { save.disabled = true; await ops('expReviewSave', x.id, { item: iI.value, qty: iQ.value, cost: iC.value, supplier: iS.value }); rDone(x, c, 'اتصلح — مستني اعتماد إسماعيل'); } catch(e){ m.textContent = clean(e.message); m.className = 'msg err'; save.disabled = false; } });
   ed.append(save);
   const vd = el('div'); vd.hidden = true; vd.style.cssText = 'display:flex;flex-direction:column;gap:6px'; const why = el('input'); why.placeholder = 'ليه بيتلغي؟ (متسجل مرتين / غلط…)';
   const vgo = cbtn('🗑 إلغاء المصروف', 'ghost', async () => { try { vgo.disabled = true; await ops('expVoid', x.id, why.value); rDone(x, c, 'اتلغى'); } catch(e){ m.textContent = clean(e.message); m.className = 'msg err'; vgo.disabled = false; } }); vd.append(why, vgo);
@@ -889,8 +889,8 @@ function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display
   const addRow = (it, co) => { const r = el('div'); r.style.cssText = 'display:flex;gap:6px'; const a1 = el('input'), a2 = el('input'); a1.placeholder = 'البند'; a1.value = it || ''; a1.style.flex = '2'; a2.placeholder = 'المبلغ'; a2.inputMode = 'decimal'; a2.value = co || ''; a2.style.flex = '1'; r.append(a1, a2); rows.append(r); return r; };
   const guess = String(x.item).split(/\s*(?:\+|زائد|،)\s*/).filter(Boolean).map(t => { const mm = t.match(/(\d[\d,.]*)\s*(جنيه|ج)?\s*$/); return [mm ? t.slice(0, mm.index).trim() : t.trim(), mm ? mm[1].replace(/,/g, '') : '']; });
   (guess.length > 1 ? guess : [[x.item, x.cost], ['', '']]).forEach(g => addRow(g[0], g[1]));
-  const spGo = cbtn('✂️ قسّم واعتمد', '', async () => { try { spGo.disabled = true; const parts = [...rows.children].map(r => { const i = r.querySelectorAll('input'); return { item: i[0].value, cost: i[1].value, cat: r.dataset.cat || x.cat, qty: r.dataset.qty || 1 }; }).filter(z => z.item || z.cost);
-    const r = await ops('expSplit', x.id, parts); RV = await ops('expReview', {}); const ids = RV.list.filter(y => y.jobNo === x.jobNo && y.at === x.at && y.supplier === x.supplier && parts.some(z => z.item.trim() === y.item)).map(y => y.id); if (ids.length) await ops('expApprove', ids); rDone(x, c, 'اتقسم ' + parts.length + ' سطور (' + money(r.total) + ')'); } catch(e){ m.textContent = clean(e.message); m.className = 'msg err'; spGo.disabled = false; } });
+  const spGo = cbtn('✂️ قسّم', '', async () => { try { spGo.disabled = true; const parts = [...rows.children].map(r => { const i = r.querySelectorAll('input'); return { item: i[0].value, cost: i[1].value, cat: r.dataset.cat || x.cat, qty: r.dataset.qty || 1 }; }).filter(z => z.item || z.cost);
+    const r = await ops('expSplit', x.id, parts); RV = await ops('expReview', {}); const ids = RV.list.filter(y => y.jobNo === x.jobNo && y.at === x.at && y.supplier === x.supplier && parts.some(z => z.item.trim() === y.item)).map(y => y.id); rDone(x, c, 'اتقسم ' + parts.length + ' سطور (' + money(r.total) + ')'); } catch(e){ m.textContent = clean(e.message); m.className = 'msg err'; spGo.disabled = false; } });
   // receipt attached → fill the lines from it (AI reads it once; the discount is spread so the total stays the same)
   const sm = el('div', '', 'muted'); sm.style.fontSize = '13px'; let scanned = 0;
   const rScan = async () => { if (!x.receipt) return; scanned = 1; sm.textContent = '🤖 بيقرا الإيصال…'; sm.style.color = '';
@@ -899,11 +899,11 @@ function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display
     catch(e){ sm.textContent = clean(e.message); sm.style.color = '#b4541a'; } };
   sp.append(el('div', 'مجموع السطور لازم يساوي ' + money(x.cost), 'muted'), sm, rows, cbtn('+ سطر', 'ghost', () => addRow()), ...(x.receipt ? [cbtn('🤖 املاه من الإيصال', 'ghost', rScan)] : []), spGo);
   a.append(ok, cbtn('✏️ تعديل', 'ghost', () => { ed.hidden = !ed.hidden; vd.hidden = sp.hidden = true; }), cbtn('✂️ قسّم', 'ghost', () => { sp.hidden = !sp.hidden; ed.hidden = vd.hidden = true; if (!sp.hidden && !scanned) rScan(); }), cbtn('🗑', 'ghost', () => { vd.hidden = !vd.hidden; ed.hidden = sp.hidden = true; }));
-  if (x.status === 'Checked') ok.hidden = true;
+  ok.hidden = true;   // approving is Ismail's alone (from the admin pages) — 5/12
   [...a.children].forEach((b, i) => b.style.cssText = 'width:auto;margin:0;padding:10px 8px;flex:' + (i ? '1 1 0' : '2 1 0'));
   c.append(a, ed, sp, vd, m); return c; }
 function rDone(x, c, t){ if (x.status === 'Checked') { c.replaceWith(el('div', '✓ ' + (x.client || x.jobNo) + ' ' + x.item + ' — ' + t, 'muted')); setTimeout(rLoadDone, 900); return; } RV.list = RV.list.filter(y => y.id !== x.id); RV.count = Math.max(0, RV.count - 1); rBadge(RV.count); c.replaceWith(Object.assign(el('div', '✓ ' + x.jobNo + ' ' + x.item + ' — ' + t, 'muted'), {})); setTimeout(rRender, 900); }
-$('rF').addEventListener('change', () => { $('rAll').hidden = $('rF').value === 'done'; });
+$('rAll').hidden = true; $('rF').addEventListener('change', () => { $('rAll').hidden = true; });
 $('rAll').onclick = async () => { const ids = RV ? RV.list.filter(x => !x.test && !x.flags.length).map(x => x.id) : []; if (!ids.length) { csay('rMsg', 'مفيش سليم مستني', true); return; }
   if ($('rAll').dataset.c !== '1') { $('rAll').dataset.c = '1'; $('rAll').textContent = 'دوس تاني تأكيد (' + ids.length + ')'; setTimeout(() => { $('rAll').dataset.c = ''; $('rAll').textContent = '✓ اعتمد كل السليم'; }, 4000); return; }
   $('rAll').dataset.c = ''; $('rAll').textContent = '✓ اعتمد كل السليم';
