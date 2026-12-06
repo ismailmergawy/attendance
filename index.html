@@ -1239,7 +1239,7 @@ function LOGO(c1,c2,w){ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox=
     '#appbar .r button{position:static!important;inset:auto!important;box-shadow:none!important;margin:0!important;width:auto!important;height:40px;min-width:42px;padding:0 11px!important;border-radius:999px!important;font-size:15px;display:inline-flex;align-items:center;gap:4px;justify-content:center}' +
     '#appbar .r button[hidden]{display:inline-flex!important;visibility:visible}' +
     '#sband{background:#0F1B2D;margin:-20px -16px 0;padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;flex-direction:column;gap:10px}' +
-    '#sband .sbrand{display:flex;align-items:center;justify-content:space-between;gap:10px}#sband .sbrand svg{display:block}#sband .sbrand small{color:#C9A961;font-size:11px;letter-spacing:.2em}' +
+    '#sband .sbrand{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:10px}#sband .sbrand svg{display:block}#sband .sbrand small{color:#C9A961;font-size:11px;letter-spacing:.2em}' +
     '#sband .tabs{background:none;border:0;padding:0;gap:4px;overflow-x:auto}#sband .tabs button{color:#C9D1DE;background:none;border-radius:10px;padding:9px 6px;white-space:nowrap}' +
     '#sband .tabs button.on{background:#1A2A44;color:#fff;box-shadow:inset 0 -2px 0 #C9A961}' +
     '#sband + #appbar{margin-top:-16px}' +
@@ -1249,7 +1249,7 @@ function LOGO(c1,c2,w){ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox=
   document.head.append(st);
   const bar = el('div'); bar.id = 'appbar'; bar.hidden = true; const who = el('div', '', 'who'), r = el('div', null, 'r'); bar.append(who, r);
   // the same navy brand band as the Operations and HR systems: LUXURY logo + «Team», the tabs under it
-  const band = el('div'); band.id = 'sband'; band.hidden = true; const br = el('div', null, 'sbrand'); br.innerHTML = LOGO('#FFFFFF', '#C9A961', 124) + '<small>Team · الفريق</small>'; band.append(br, $('tabs'));
+  const band = el('div'); band.id = 'sband'; band.hidden = true; const br = el('div', null, 'sbrand'); br.innerHTML = LOGO('#C9A961', '#C9A961', 124) + '<small>Team · الفريق</small>'; band.append(br, $('tabs'));
   const wrap = document.querySelector('.wrap'); wrap.prepend(band, bar);
   const rf = el('button', '↻', 'btn ghost'); rf.type = 'button'; rf.title = 'تحديث'; rf.onclick = () => location.reload();
   ['ibBtn', 'spBtn', 'hcBtn'].forEach(id => { const b = $(id); if (b) { r.append(b); b.classList.add('ghost'); } }); r.append(rf);
