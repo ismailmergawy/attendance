@@ -27,6 +27,7 @@ h2{font-family:var(--display);font-size:15px;margin:0 0 8px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 input,select,textarea{width:100%;font:inherit;font-size:16px;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
 textarea{min-height:70px;resize:vertical}
+.row2>*{min-width:0}input[type=date]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;display:block}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 button{font:inherit;cursor:pointer}
 .act{width:100%;border:0;border-radius:14px;padding:22px 16px;font-family:var(--display);font-size:22px;font-weight:700;color:#fff}
@@ -1209,7 +1210,7 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
   const badge = () => { if (!PIN) return; ops('inboxCount').then(r => { N = r.unread || 0; btn.textContent = N ? '🔔 ' + N : '🔔'; btn.className = 'btn ' + (N ? '' : 'ghost'); }).catch(() => {}); };
   const go = link => { link = String(link || ''); box.hidden = true; btn.hidden = false;
     if (/^ticket:/.test(link)) { const s = $('spBtn'); if (s) s.click(); }
-    else if (/^page:money/.test(link)) { try { tab('att'); const g = $('salGo'); if (g) { g.scrollIntoView({ block: 'center' }); g.click(); } } catch (e) {} } };
+    else if (/^page:money/.test(link)) { try { const ab = $('abtn'); if (ab) ab.click(); setTimeout(() => { const g = $('salGo'); if (g) { g.scrollIntoView({ block: 'center' }); g.click(); } }, 400); } catch (e) {} } };
   async function draw() { tabs.textContent = ''; [['all', 'الكل'], ['unread', 'غير مقروء'], ['mine', '📝 اللي عملته']].forEach(([k, t]) => tabs.append(cbtn(t, BOX === k ? '' : 'ghost', () => { BOX = k; draw(); })));
     body.textContent = '…';
     try {
@@ -1256,6 +1257,81 @@ function LOGO(c1,c2,w){ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox=
   const sp = $('spBtn'); if (sp) sp.textContent = '🛠'; const hc = $('hcBtn'); if (hc) { hc.textContent = '💬'; hc.title = 'اسأل'; } if (sp) sp.title = 'مشكلة / طلب تعديل';
   const sync = () => { const on = $('login').hidden && !$('tabs').hidden; bar.hidden = !on; band.hidden = !on; try { const n = document.querySelector('#who,#meName,.me'); who.textContent = ($('who') && $('who').textContent) || 'Luxury VMS'; } catch (e) { who.textContent = 'Luxury VMS'; } };
   new MutationObserver(sync).observe($('who'), { childList: true, characterData: true, subtree: true }); new MutationObserver(sync).observe($('login'), { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(sync).observe($('tabs'), { attributes: true, attributeFilter: ['hidden'] }); sync();
+})();
+
+// 👤 «حسابي» — the employee's own page: his card (photo, job, since when, phone, email), his month, his money, his times, his settings.
+// Everything that used to sit at the bottom of the page (manual, notifications, PIN, logout) lives here now.
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '#acct{position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom))}' +
+    '#acct .in{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}#acct .hd{display:flex;justify-content:space-between;align-items:center}#acct .hd button{width:auto;margin:0}' +
+    '.idc{background:#0F1B2D;color:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(15,27,45,.25);position:relative;overflow:hidden}' +
+    '.idc:after{content:"";position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border:1px solid rgba(201,169,97,.25);transform:rotate(45deg)}' +
+    '.idc .tp{display:flex;justify-content:space-between;align-items:center;flex-direction:row-reverse}.idc .tp small{color:#C9A961;font-size:10px;letter-spacing:.25em}' +
+    '.idc .me{display:flex;gap:14px;align-items:center}.idc .nm{font-family:var(--display);font-size:20px;font-weight:700;line-height:1.3}.idc .jb{color:#C9A961;font-size:13px}.idc .sn{color:#AEB8C8;font-size:12px}' +
+    '.av{width:72px;height:72px;border-radius:50%;background:#1A2A44;border:2px solid #C9A961;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:24px;color:#C9A961;overflow:hidden;flex:none;position:relative;cursor:pointer;padding:0}' +
+    '.av img{width:100%;height:100%;object-fit:cover}.av .cam{position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.55);font-size:11px;color:#fff;padding:2px 0}' +
+    '.idc .ct{display:flex;flex-direction:column;gap:6px;font-size:14px;direction:ltr;text-align:right}.idc .ct button{all:unset;cursor:pointer;color:#fff}.idc .ct .e{color:#AEB8C8}' +
+    '.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.kv div{background:var(--bg);border-radius:10px;padding:8px 10px}.kv span{display:block;font-size:12px;color:var(--muted)}.kv b{font-family:var(--display);font-size:18px}' +
+    '.alist{display:flex;flex-direction:column}.alist button{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:13px 4px;border-top:1px solid var(--line);font-weight:600}.alist button:first-child{border-top:0}.alist button:after{content:"‹";color:var(--muted)}' +
+    '#abtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-width:0}#abtn .av{width:34px;height:34px;font-size:13px;border-width:1.5px}#abtn b{font-size:14px;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+  document.head.append(st);
+  const P = el('div'); P.id = 'acct'; P.hidden = true; const IN = el('div', null, 'in'); P.append(IN); document.body.append(P);
+  const ini = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const avatar = (photo, name, big) => { const a = el('button', null, 'av'); a.type = 'button'; if (photo) { const im = el('img'); im.src = photo; im.alt = name; a.append(im); } else a.textContent = ini(name); return a; };
+  const DOW = { Saturday: 'السبت', Sunday: 'الحد', Monday: 'الاتنين', Tuesday: 'التلات', Wednesday: 'الأربع', Thursday: 'الخميس', Friday: 'الجمعة' };
+  const since = d => { if (!d) return ''; const t = new Date(d + 'T12:00:00'); if (isNaN(t)) return ''; return 'معانا من ' + t.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }); };
+  let ME = null; const CK = 'lvms_me';
+  const REF = { salCard: $('salCard'), tgCard: $('tgCard'), pinCard: $('pinCard'), manCard: $('manCard') }; if (REF.salCard) REF.salCard.remove();   // kept by reference: draw() empties the page
+  try { ME = JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) {}
+  // the little avatar + name in the top bar opens it
+  const bar = $('appbar'), whoEl = bar && bar.querySelector('.who'); const AB = el('button'); AB.id = 'abtn'; AB.type = 'button'; AB.setAttribute('aria-label', 'حسابي');
+  if (whoEl) whoEl.replaceWith(AB);
+  const drawBtn = () => { AB.textContent = ''; const nm = (ME && ME.name) || ($('who') && $('who').textContent) || ''; AB.append(avatar(ME && ME.photo, nm), el('b', String(nm).split(/\s+/)[0] || 'حسابي')); };
+  new MutationObserver(drawBtn).observe($('who'), { childList: true, characterData: true, subtree: true }); drawBtn();
+  async function load() { try { ME = await call('myProfile', PIN); try { localStorage.setItem(CK, JSON.stringify(ME)); } catch (e) {} drawBtn(); return ME; } catch (e) { return ME; } }
+  // a photo is cut to a square and made small on the phone before it's sent
+  function pickPhoto() { const f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader();
+      rd.onload = () => { const im = new Image(); im.onload = async () => { const S = 240, c = document.createElement('canvas'); c.width = c.height = S; const k = Math.min(im.width, im.height), g = c.getContext('2d');
+          g.drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, S, S); let q = .82, url = c.toDataURL('image/jpeg', q); while (url.length > 55000 && q > .4) { q -= .1; url = c.toDataURL('image/jpeg', q); }
+          try { msg('بيرفع الصورة…'); ME = await call('profileSave', PIN, { photo: url }); try { localStorage.setItem(CK, JSON.stringify(ME)); } catch (e) {} drawBtn(); draw(); msg('✓ الصورة اتحفظت'); } catch (e) { msg(clean(e.message), true); } };
+        im.src = rd.result; }; rd.readAsDataURL(file); }; f.click(); }
+  let M = null; const msg = (t, err) => { if (M) { M.textContent = t; M.className = 'msg' + (err ? ' err' : ''); } };
+  function edit(k, label, kind) { const card = el('div', null, 'card'), i = el('input'); i.value = (ME && ME[k]) || ''; i.inputMode = kind; i.type = kind === 'email' ? 'email' : 'tel'; i.dir = 'ltr';
+    const sv = cbtn('حفظ', '', async () => { try { const o = {}; o[k] = i.value.trim(); ME = await call('profileSave', PIN, o); try { localStorage.setItem(CK, JSON.stringify(ME)); } catch (e) {} draw(); msg('✓ اتحفظ'); } catch (e) { msg(clean(e.message), true); } });
+    card.append(el('label', label), i, sv); return card; }
+  function draw() { IN.textContent = ''; const E = ME || { name: ($('who') && $('who').textContent) || '' };
+    const hd = el('div', null, 'hd'); hd.append(el('h1', 'حسابي'), cbtn('✕', 'ghost', () => { P.hidden = true; document.body.style.overflow = ''; })); IN.append(hd);
+    // the card
+    const C = el('div', null, 'idc'), tp = el('div', null, 'tp'); tp.innerHTML = LOGO('#C9A961', '#C9A961', 110) + '<small>TEAM</small>'; C.append(tp);
+    const me = el('div', null, 'me'), av = avatar(E.photo, E.name, 1); av.append(el('span', E.photo ? '📷 غيّر' : '📷 صورتك', 'cam')); av.onclick = pickPhoto;
+    const t = el('div'); t.append(el('div', E.name, 'nm')); if (E.job) t.append(el('div', E.job, 'jb')); if (E.hireDate) t.append(el('div', since(E.hireDate), 'sn')); me.append(av, t); C.append(me);
+    const ct = el('div', null, 'ct'), PH = el('button', '📞 ' + (E.phone || 'ضيف رقمك')), EM = el('button', '✉️ ' + (E.email || 'ضيف إيميلك'), E.email ? '' : 'e');
+    let ed = null; PH.onclick = () => { if (ed) ed.remove(); ed = edit('phone', 'رقم الموبايل', 'tel'); C.after(ed); }; EM.onclick = () => { if (ed) ed.remove(); ed = edit('email', 'الإيميل', 'email'); C.after(ed); };
+    ct.append(PH, EM); C.append(ct); IN.append(C);
+    M = el('div', null, 'msg'); IN.append(M);
+    if (!ME) { IN.append(el('div', 'بيحمّل…', 'muted')); return; }
+    // the month
+    const mo = E.month || {}, b = E.balances || {}, k1 = el('div', null, 'card'), kv = el('div', null, 'kv');
+    [['أيام الحضور', mo.days], ['ساعات الشغل', mo.hours], ['مرات التأخير', mo.lates], ['Overtime', mo.ot], ['Annual فاضل', b.annualLeft + ' / ' + b.annualTotal], ['Casual فاضل', b.casualLeft + ' / ' + b.casualTotal]]
+      .forEach(([l, v]) => { const d = el('div'); d.append(el('span', l), el('b', String(v === undefined ? '—' : v))); kv.append(d); });
+    k1.append(el('h2', '📅 الشهر ده'), kv); IN.append(k1);
+    // the times
+    const k2 = el('div', null, 'card'), kv2 = el('div', null, 'kv'); [['آخر ميعاد حضور', E.start ? (typeof t12 === 'function' ? t12(E.start) : E.start) : '—'], ['الانصراف', E.end ? (typeof t12 === 'function' ? t12(E.end) : E.end) : '—'], ['يوم الأجازة', DOW[E.dayOff] || E.dayOff || '—']]
+      .forEach(([l, v]) => { const d = el('div'); d.append(el('span', l), el('b', v)); kv2.append(d); }); k2.append(el('h2', '⏰ مواعيدي'), kv2); IN.append(k2);
+    // the money: the salary card itself moves in here (its «عرض» keeps working)
+    if (REF.salCard) IN.append(REF.salCard);
+    if (E.advances && E.advances.length) { const k3 = el('div', null, 'card'); k3.append(el('h2', '💵 السلف')); E.advances.forEach(a => k3.append(el('div', 'سلفة ' + money(a.amount) + ' (' + a.date + ') — القسط ' + money(a.installment) + ' — فاضل ' + money(a.remaining), 'muted'))); IN.append(k3); }
+    // settings: the old bottom links, opened right here
+    const k4 = el('div', null, 'card'), L = el('div', null, 'alist');
+    [['🔔 إشعارات الموبايل', 'tgCard', 'tgOpen'], ['🔑 غيّر الرقم السري', 'pinCard', 'pinOpen'], ['📖 إزاي أشتغل', 'manCard', 'manOpen']].forEach(([t, card, open]) => { const c = REF[card]; if (!c) return; c.hidden = true;
+      const bt = el('button', t); bt.type = 'button'; bt.onclick = () => { if (c.parentNode !== IN) IN.insertBefore(c, k4.nextSibling); const o = $(open); if (o) o.click(); if (!c.hidden) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; L.append(bt); });
+    const lo = el('button', '🚪 خروج (مش إنت؟)'); lo.type = 'button'; lo.style.color = 'var(--bad,#B4541A)'; lo.onclick = () => { P.hidden = true; document.body.style.overflow = ''; try { localStorage.removeItem(CK); } catch (e) {} ME = null; $('logout').click(); }; L.append(lo);
+    k4.append(el('h2', '⚙️ الإعدادات'), L); IN.append(k4); }
+  AB.onclick = async () => { P.hidden = false; document.body.style.overflow = 'hidden'; draw(); await load(); draw(); };
+  // the bottom link row is gone (it's all in «حسابي»); the salary card goes back to the attendance page when the account closes
+  const foot = $('manOpen') && $('manOpen').closest('.top'); if (foot) foot.hidden = true;
+  if (typeof PIN !== 'undefined' && PIN) setTimeout(load, 1500);
 })();
 </script>
 </body>
