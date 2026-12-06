@@ -176,6 +176,7 @@ li:last-child{border-bottom:0}
       <div class="card"><div class="top"><div><h1 id="cjClient"></h1><div class="muted" id="cjCar"></div></div><span id="cjPill"></span></div><div class="stp" id="cjSteps"></div></div>
       <div class="msg" id="cjMsg"></div>
       <div class="card" id="cjNow"></div>
+      <div class="card" id="cjMove" hidden></div>
       <div class="card" id="cjTrip" hidden></div>
       <div class="card" id="cjEst" hidden><h2>✅ بنود المقايسة المعتمدة</h2><div class="muted" style="margin:-4px 0 6px">دوس «💸 سجّل» — البند والسعر بيتكتبوا لوحدهم، عدّل المبلغ للي دفعته فعلاً</div><ul id="cjItems"></ul></div>
     </div>
@@ -746,7 +747,7 @@ $('xPhoto').onchange = function(){ const f = this.files && this.files[0]; XREC =
   const img = new Image(), url = URL.createObjectURL(f);
   img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const d = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(url); XREC = {data: d.split(',')[1], mime: 'image/jpeg'}; $('xPrev').src = d; $('xPrev').hidden = false; xScan(); };
+    const d = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(url); XREC = {data: d.split(',')[1], mime: 'image/jpeg'}; $('xPrev').src = d; $('xPrev').hidden = false; };   // the photo is only the receipt — no AI writing the lines (Ismail 6/12)
   img.onerror = () => { $('xMsg').className = 'msg err'; $('xMsg').textContent = 'الصورة مفتحتش، جرّب تاني'; }; img.src = url; };
 /* 🤖 the receipt is read and its lines written in — the employee checks them against the paper and saves */
 async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s = $('xScan'); s.className = 'msg'; s.textContent = '🔍 بيقرا الإيصال…';
@@ -932,8 +933,9 @@ function cRender(){ const box = $('cJobs'); box.textContent = '';
     if (j.status === 'Request' && (j.pickupAt || j.pickupAddr)) c.append(el('div', '📍 استلام ' + [j.pickupAt ? fmtDT(j.pickupAt) : '', j.pickupAddr].filter(Boolean).join(' · '), 'muted'));
     if (j.due && j.due.dueAt) { const dd = el('div', '⏰ التسليم للعميل: ' + fmtDT(j.due.dueAt) + (j.due.late ? ' — متأخرة' : ''), 'muted'); if (j.due.late) dd.style.color = 'var(--warn)'; c.append(dd); }
     c.onclick = () => cOpen(j.jobNo); box.append(c); }); }
+function cOpenMv(no){ if (typeof mvDraw === 'function') mvDraw(no); }
 function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = null; cView('cList'); cRender(); return; }
-  CCUR = j; csay('cjMsg', '');
+  CCUR = j; csay('cjMsg', ''); cOpenMv(no);
   $('cjClient').textContent = j.client; $('cjCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   $('cjPill').textContent = ''; $('cjPill').append(el('span', CSL[j.status] || j.status, 'cpill'));
   const S = $('cjSteps'); S.textContent = ''; S.style.gridTemplateColumns = 'repeat(' + j.path.length + ',minmax(0,1fr))'; const idx = j.path.indexOf(j.status);
@@ -1210,6 +1212,7 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
   const badge = () => { if (!PIN) return; ops('inboxCount').then(r => { N = r.unread || 0; btn.textContent = N ? '🔔 ' + N : '🔔'; btn.className = 'btn ' + (N ? '' : 'ghost'); }).catch(() => {}); };
   const go = link => { link = String(link || ''); box.hidden = true; btn.hidden = false;
     if (/^ticket:/.test(link)) { const s = $('spBtn'); if (s) s.click(); }
+    else if (/^loc:/.test(link)) { if (window.locCheck) window.locCheck(false); }
     else if (/^page:money/.test(link)) { try { const ab = $('abtn'); if (ab) ab.click(); setTimeout(() => { const g = $('salGo'); if (g) { g.scrollIntoView({ block: 'center' }); g.click(); } }, 400); } catch (e) {} } };
   async function draw() { tabs.textContent = ''; [['all', 'الكل'], ['unread', 'غير مقروء'], ['mine', '📝 اللي عملته']].forEach(([k, t]) => tabs.append(cbtn(t, BOX === k ? '' : 'ghost', () => { BOX = k; draw(); })));
     body.textContent = '…';
@@ -1332,6 +1335,47 @@ function LOGO(c1,c2,w){ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox=
   // the bottom link row is gone (it's all in «حسابي»); the salary card goes back to the attendance page when the account closes
   const foot = $('manOpen') && $('manOpen').closest('.top'); if (foot) foot.hidden = true;
   if (typeof PIN !== 'undefined' && PIN) setTimeout(load, 1500);
+})();
+
+// 🚗 «اتحركت / وصلت» on a car: the km photo + the km + where the phone is, at the start and at the end of every drive (Ismail 6/12)
+const MV = { no: '', data: null };
+async function mvDraw(no){ const B = $('cjMove'); MV.no = no; B.hidden = false; B.textContent = '';
+  B.append(el('h2', '🚗 حركة العربية'), el('div', 'بيحمّل…', 'muted'));
+  try { MV.data = await ops('carMovesJob', no); } catch (e) { B.lastChild.textContent = clean(e.message); return; } if (MV.no !== no) return;
+  B.textContent = ''; B.append(el('h2', '🚗 حركة العربية')); const L = MV.data.moves, open = L.length && !L[L.length - 1].end ? L[L.length - 1] : null;
+  if (open) { const d = el('div', '🟢 ماشية من ' + open.start.at.slice(11) + ' بعداد ' + money(open.start.km)); d.style.fontWeight = '700'; B.append(d); }
+  const f = el('div'); f.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:8px';
+  const cam = el('input'); cam.type = 'file'; cam.accept = 'image/*'; cam.setAttribute('capture', 'environment'); cam.hidden = true;
+  const prev = el('img'); prev.hidden = true; prev.style.cssText = 'max-height:140px;border-radius:10px;object-fit:cover'; let PH = null;
+  const km = el('input'); km.inputMode = 'numeric'; km.placeholder = 'العداد (كم)'; km.id = 'mvKM';
+  const shot = cbtn('📷 صوّر العداد', 'ghost', () => cam.click()); const m = el('div', null, 'msg');
+  cam.onchange = () => { const file = cam.files[0]; if (!file) return; const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', 0.7); URL.revokeObjectURL(url); PH = { data: d.split(',')[1], mime: 'image/jpeg' }; prev.src = d; prev.hidden = false; shot.textContent = '📷 صورة تانية'; km.focus(); };
+    img.src = url; };
+  const go = cbtn(open ? '📍 وصلت' : '🚗 اتحركت بالعربية', '', async () => { const kv = km.value.replace(/[^0-9]/g, '');
+    if (!PH) { m.className = 'msg err'; m.textContent = 'صوّر العداد الأول'; return; } if (!kv) { m.className = 'msg err'; m.textContent = 'اكتب العداد'; km.focus(); return; }
+    go.disabled = true; m.className = 'msg'; m.textContent = 'بيحدد مكانك…'; const loc = await getLoc();
+    if (!loc) { go.disabled = false; m.className = 'msg err'; m.textContent = 'الموبايل ما ادّاش المكان — شغّل الـ Location للأبلكيشن (Settings) وجرّب تاني'; return; }
+    try { MV.data = await ops('carMove', no, Object.assign({ kind: open ? 'arrive' : 'start', km: kv, photo: PH }, loc)); mvDraw(no); csay('cjMsg', open ? '✓ اتسجل الوصول' : '✓ اتسجل إنك اتحركت — لما توصل دوس «وصلت»'); }
+    catch (e) { go.disabled = false; m.className = 'msg err'; m.textContent = clean(e.message); } });
+  f.append(el('div', open ? 'أول ما توصل: صوّر العداد واكتبه ودوس «وصلت».' : 'قبل ما تتحرك بالعربية: صوّر العداد واكتبه ودوس «اتحركت».', 'muted'), shot, cam, prev, km, go, m); B.append(f);
+  if (L.length) { const h = el('div', null, 'muted'); h.style.marginTop = '10px'; h.textContent = 'اللي اتسجل:'; B.append(h);
+    L.slice().reverse().slice(0, 6).forEach(x => B.append(el('div', '• ' + x.start.at.slice(5) + ' ' + x.start.by + ' — من عداد ' + money(x.start.km) + (x.end ? ' لـ ' + money(x.end.km) + ' (' + x.km + ' كم · ' + x.mins + ' دقيقة)' : ' — لسه ماشية'), 'muted'))); } }
+// 📍 «حدد مكانه»: when Ismail asks, the app shows it on top and sends the place with one tap (or by itself when the phone already allows it)
+(function () {
+  let BUSY = false;
+  async function check(auto) { if (!PIN || BUSY) return; let p; try { p = await ops('locatePending'); } catch (e) { return; }
+    let B = $('locAsk'); if (!p) { if (B) B.remove(); return; }
+    if (!B) { B = el('div', null, 'card'); B.id = 'locAsk'; B.style.cssText = 'border:2px solid var(--accent);display:flex;flex-direction:column;gap:8px'; const t = $('tabs'); (t && t.parentNode ? $('appbar') || t : document.querySelector('.wrap')).after(B); }
+    B.textContent = ''; const m = el('div', null, 'msg');
+    const send = async () => { BUSY = true; m.className = 'msg'; m.textContent = 'بيحدد مكانك…'; const loc = await getLoc();
+      if (!loc) { BUSY = false; m.className = 'msg err'; m.textContent = 'الموبايل ما ادّاش المكان — شغّل الـ Location للأبلكيشن وجرّب تاني'; return; }
+      try { await ops('locateAnswer', p.id, loc); B.textContent = ''; B.append(el('b', '✓ مكانك اتبعت لـ ' + p.by)); setTimeout(() => B.remove(), 4000); } catch (e) { m.className = 'msg err'; m.textContent = clean(e.message); } BUSY = false; };
+    B.append(el('b', '📍 ' + p.by + ' طالب يعرف مكانك (' + p.at + ')'), el('div', 'دوس الزرار وهيتبعت مكانك مرة واحدة بس.', 'muted'), cbtn('📍 شارك مكاني', '', send), m);
+    if (auto) { try { const st = navigator.permissions && await navigator.permissions.query({ name: 'geolocation' }); if (st && st.state === 'granted') send(); } catch (e) {} } }
+  window.locCheck = check; setTimeout(() => check(true), 3000); setInterval(() => check(true), 90000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(true); });
 })();
 </script>
 </body>
