@@ -884,6 +884,13 @@ function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display
   if (x.receipt) { const a = el('a', '📷 الإيصال'); a.href = x.receipt; a.target = '_blank'; a.rel = 'noopener'; c.append(a); } else if (x.note) c.append(el('div', x.note, 'muted'));
   if (x.status === 'Checked') { const d = el('div', '✓ اتعتمد — لو فيه غلط دوس ✏️ تعديل وصلّحه'); d.style.cssText = 'color:#1E7B4F;font-size:13px'; c.append(d); }
   x.flags.forEach(f => { const d = el('div', '⚠️ ' + f[1]); d.style.cssText = 'color:#C0392B;font-size:13px'; c.append(d); });
+  if (x.rcpt) { const rp = el('div'); rp.style.cssText = 'border:1.5px solid var(--accent);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px';
+    rp.append(el('b', '🤖 الإيصال فيه ' + x.rcpt.lines.length + ' بنود — نقسّمه زيه؟')); x.rcpt.lines.forEach(l => rp.append(el('div', '• ' + l.item + (l.qty > 1 ? ' × ' + l.qty : '') + ' — ' + money(l.total), 'muted')));
+    if (x.rcpt.discount) rp.append(el('div', 'الخصم ' + money(x.rcpt.discount) + ' هيتوزع والإجمالي يفضل ' + money(x.cost), 'muted'));
+    const rm = el('div', null, 'msg'), r2 = el('div'); r2.style.cssText = 'display:flex;gap:8px';
+    const yes = cbtn('✓ قسّم زي الإيصال', '', async () => { try { yes.disabled = true; const r = await ops('rcptAccept', x.rcpt.key); rDone(x, c, 'اتقسم ' + r.n + ' بنود من الإيصال'); } catch (e) { rm.className = 'msg err'; rm.textContent = clean(e.message); yes.disabled = false; } });
+    const no = cbtn('✕ مش مظبوط', 'ghost', async () => { try { await ops('rcptReject', x.rcpt.key, ''); rp.remove(); } catch (e) { rm.className = 'msg err'; rm.textContent = clean(e.message); } });
+    [yes, no].forEach(b => b.style.cssText = 'width:auto;margin:0;flex:1'); r2.append(yes, no); rp.append(r2, rm); c.append(rp); }
   const ed = el('div'); ed.hidden = true; ed.style.cssText = 'display:flex;flex-direction:column;gap:6px';
   const inp = (lbl, v, num) => { const w = el('div'), l = el('label', lbl), i = el('input'); i.value = v; if (num) i.inputMode = 'decimal'; w.append(l, i); ed.append(w); return i; };
   const iI = inp('البند', x.item), iQ = inp('العدد', x.qty, 1), iC = inp('المبلغ الإجمالي للسطر', x.cost, 1), iS = inp('المورد', x.supplier);
