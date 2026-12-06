@@ -915,10 +915,16 @@ $('rAll').onclick = async () => { const ids = RV ? RV.list.filter(x => !x.test &
   if ($('rAll').dataset.c !== '1') { $('rAll').dataset.c = '1'; $('rAll').textContent = 'دوس تاني تأكيد (' + ids.length + ')'; setTimeout(() => { $('rAll').dataset.c = ''; $('rAll').textContent = '✓ اعتمد كل السليم'; }, 4000); return; }
   $('rAll').dataset.c = ''; $('rAll').textContent = '✓ اعتمد كل السليم';
   try { const r = await ops('expApprove', ids); await rLoad(); csay('rMsg', 'اتعتمد ' + r.approved); } catch(e){ csay('rMsg', clean(e.message), true); } };
+// two tabs: cars still to be picked up (requests) / cars with us (in work) — the choice is remembered on this phone
+let CSUB = (() => { try { return localStorage.getItem('csub') || 'work'; } catch (e) { return 'work'; } })();
 function cRender(){ const box = $('cJobs'); box.textContent = '';
-  if (!CJOBS.length) { box.append(el('div', 'مفيش عربيات عندكم دلوقتي.', 'muted')); return; }
+  const RQ = CJOBS.filter(j => j.status === 'Request'), WK = CJOBS.filter(j => j.status !== 'Request');
+  const st = el('div', null, 'csub'); [['req', '📥 الطلبات', RQ.length], ['work', '🔧 في التشغيل', WK.length]].forEach(([k, t, n]) => { const b = el('button', null, CSUB === k ? 'on' : ''); b.type = 'button';
+    b.append(document.createTextNode(t + ' '), el('span', String(n), 'cn')); b.onclick = () => { CSUB = k; try { localStorage.setItem('csub', k); } catch (e) {} cRender(); }; st.append(b); }); box.append(st);
+  const LIST = window.CSEARCH ? CJOBS : CSUB === 'req' ? RQ : WK; if (window.CSEARCH) st.hidden = true;
+  if (!LIST.length) { box.append(el('div', CSUB === 'req' ? 'مفيش طلبات جديدة 👌' : 'مفيش عربيات في التشغيل دلوقتي.', 'muted')); return; }
   let lastSt = '';
-  CJOBS.forEach(j => { if (j.status !== lastSt) { lastSt = j.status; const g = el('div', (CSL[j.status] || j.status) + ' · ' + CJOBS.filter(x => x.status === j.status).length, 'grp'); box.append(g); }
+  LIST.forEach(j => { if (j.status !== lastSt) { lastSt = j.status; if (CSUB !== 'req') { const g = el('div', (CSL[j.status] || j.status) + ' · ' + LIST.filter(x => x.status === j.status).length, 'grp'); box.append(g); } }
     const c = el('div', null, 'card job'), h = el('div', null, 'top'), t = el('div');
     t.append(el('b', j.client), el('div', j.car + (j.plate ? ' · ' + j.plate : ''), 'muted')); h.append(t, el('span', CSL[j.status] || j.status, 'cpill'));
     const n = cNext(j); c.append(h, el('div', (n[1] ? '➜ ' : '⏳ ') + n[0], 'next')); const mn = cMoney(j); if (mn) c.append(mn);
@@ -1070,7 +1076,8 @@ if (PIN) load(); else show('login');
 function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
 [['cJobs', '#cJobs > .card'], ['rList', '#rList > .card']].forEach(([id, sel]) => { const box = $(id); if (!box) return;
   const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = '🔍 بحث (عميل، عربية، Job No، بند…)'; inp.style.margin = '0 0 6px'; box.before(inp);
-  const apply = () => { const q = qn(inp.value).split(/\s+/).filter(Boolean); document.querySelectorAll(sel).forEach(c => { c.hidden = q.length > 0 && !q.every(w => qn(c.textContent).includes(w)); });
+  const apply = () => { const q = qn(inp.value).split(/\s+/).filter(Boolean);
+    if (id === 'cJobs' && (q.length > 0) !== !!window.CSEARCH) { window.CSEARCH = q.length > 0; cRender(); return; }   // a search looks in both tabs document.querySelectorAll(sel).forEach(c => { c.hidden = q.length > 0 && !q.every(w => qn(c.textContent).includes(w)); });
     if (id === 'cJobs') document.querySelectorAll('#cJobs > .grp').forEach(g => { g.hidden = q.length > 0; }); };
   inp.oninput = apply; new MutationObserver(apply).observe(box, { childList: true }); });
 // 💬 «اسأل» — help chat: answers «how do I …» from the manual; shows after login, floating at the bottom
@@ -1221,6 +1228,26 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
   btn.onclick = () => { BOX = N ? 'unread' : 'all'; box.hidden = false; btn.hidden = true; draw(); };
   new MutationObserver(() => { const on = !$('login') || $('login').hidden; if (!on) { btn.hidden = true; box.hidden = true; } else if (box.hidden) { btn.hidden = false; badge(); } }).observe($('login'), { attributes: true, attributeFilter: ['hidden'] });
   if ($('login').hidden) { btn.hidden = false; setTimeout(badge, 2500); } setInterval(badge, 60000);
+})();
+
+// one bar on top (like the Operations system): who · 🔔 messages · 🛠 problem · 💬 ask · ↻ — instead of buttons floating over the page
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '#appbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-20px -16px 0;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}' +
+    '#appbar .who{font-weight:700;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#appbar .r{display:flex;gap:6px;flex:none}' +
+    '#appbar .r button{position:static!important;inset:auto!important;box-shadow:none!important;margin:0!important;width:auto!important;height:40px;min-width:42px;padding:0 11px!important;border-radius:999px!important;font-size:15px;display:inline-flex;align-items:center;gap:4px;justify-content:center}' +
+    '#appbar .r button[hidden]{display:inline-flex!important;visibility:visible}' +
+    '.csub{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:5px}' +
+    '.csub button{border:0;background:none;border-radius:10px;padding:10px 6px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}.csub button.on{background:var(--accent);color:#fff}' +
+    '.csub .cn{display:inline-block;min-width:22px;padding:0 6px;border-radius:999px;background:var(--bg);color:var(--fg);font-size:12px;line-height:20px}.csub button.on .cn{background:rgba(255,255,255,.25);color:#fff}';
+  document.head.append(st);
+  const bar = el('div'); bar.id = 'appbar'; bar.hidden = true; const who = el('div', '', 'who'), r = el('div', null, 'r'); bar.append(who, r);
+  const wrap = document.querySelector('.wrap'); wrap.prepend(bar);
+  const rf = el('button', '↻', 'btn ghost'); rf.type = 'button'; rf.title = 'تحديث'; rf.onclick = () => location.reload();
+  ['ibBtn', 'spBtn', 'hcBtn'].forEach(id => { const b = $(id); if (b) { r.append(b); b.classList.add('ghost'); } }); r.append(rf);
+  const sp = $('spBtn'); if (sp) sp.textContent = '🛠'; const hc = $('hcBtn'); if (hc) { hc.textContent = '💬'; hc.title = 'اسأل'; } if (sp) sp.title = 'مشكلة / طلب تعديل';
+  const sync = () => { const on = $('login').hidden && !$('tabs').hidden; bar.hidden = !on; try { const n = document.querySelector('#who,#meName,.me'); who.textContent = ($('who') && $('who').textContent) || 'Luxury VMS'; } catch (e) { who.textContent = 'Luxury VMS'; } };
+  new MutationObserver(sync).observe($('who'), { childList: true, characterData: true, subtree: true }); new MutationObserver(sync).observe($('login'), { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(sync).observe($('tabs'), { attributes: true, attributeFilter: ['hidden'] }); sync();
 })();
 </script>
 </body>
