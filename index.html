@@ -1230,6 +1230,7 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
   if ($('login').hidden) { btn.hidden = false; setTimeout(badge, 2500); } setInterval(badge, 60000);
 })();
 
+function LOGO(c1,c2,w){ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 78" width="'+(w||300)+'" height="'+Math.round((w||300)*78/300)+'" role="img" aria-label="LUXURY VMS"><path d="M150 4 L158 12 L150 20 L142 12 Z" fill="none" stroke="'+c2+'" stroke-width="1.6"/><text x="154.5" y="54" text-anchor="middle" font-family="Didot,\'Bodoni 72\',Georgia,\'Times New Roman\',serif" font-size="40" letter-spacing="9" fill="'+c1+'">LUXURY</text><line x1="40" y1="64" x2="118" y2="64" stroke="'+c2+'" stroke-width="1.2"/><line x1="182" y1="64" x2="260" y2="64" stroke="'+c2+'" stroke-width="1.2"/><text x="152.5" y="68" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" letter-spacing="5" fill="'+c2+'">VMS</text></svg>'; }
 // one bar on top (like the Operations system): who · 🔔 messages · 🛠 problem · 💬 ask · ↻ — instead of buttons floating over the page
 (function () {
   const st = document.createElement('style');
@@ -1237,16 +1238,23 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
     '#appbar .who{font-weight:700;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#appbar .r{display:flex;gap:6px;flex:none}' +
     '#appbar .r button{position:static!important;inset:auto!important;box-shadow:none!important;margin:0!important;width:auto!important;height:40px;min-width:42px;padding:0 11px!important;border-radius:999px!important;font-size:15px;display:inline-flex;align-items:center;gap:4px;justify-content:center}' +
     '#appbar .r button[hidden]{display:inline-flex!important;visibility:visible}' +
+    '#sband{background:#0F1B2D;margin:-20px -16px 0;padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;flex-direction:column;gap:10px}' +
+    '#sband .sbrand{display:flex;align-items:center;justify-content:space-between;gap:10px}#sband .sbrand svg{display:block}#sband .sbrand small{color:#C9A961;font-size:11px;letter-spacing:.2em}' +
+    '#sband .tabs{background:none;border:0;padding:0;gap:4px;overflow-x:auto}#sband .tabs button{color:#C9D1DE;background:none;border-radius:10px;padding:9px 6px;white-space:nowrap}' +
+    '#sband .tabs button.on{background:#1A2A44;color:#fff;box-shadow:inset 0 -2px 0 #C9A961}' +
+    '#sband + #appbar{margin-top:-16px}' +
     '.csub{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:5px}' +
     '.csub button{border:0;background:none;border-radius:10px;padding:10px 6px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}.csub button.on{background:var(--accent);color:#fff}' +
     '.csub .cn{display:inline-block;min-width:22px;padding:0 6px;border-radius:999px;background:var(--bg);color:var(--fg);font-size:12px;line-height:20px}.csub button.on .cn{background:rgba(255,255,255,.25);color:#fff}';
   document.head.append(st);
   const bar = el('div'); bar.id = 'appbar'; bar.hidden = true; const who = el('div', '', 'who'), r = el('div', null, 'r'); bar.append(who, r);
-  const wrap = document.querySelector('.wrap'); wrap.prepend(bar);
+  // the same navy brand band as the Operations and HR systems: LUXURY logo + «Team», the tabs under it
+  const band = el('div'); band.id = 'sband'; band.hidden = true; const br = el('div', null, 'sbrand'); br.innerHTML = LOGO('#FFFFFF', '#C9A961', 124) + '<small>Team · الفريق</small>'; band.append(br, $('tabs'));
+  const wrap = document.querySelector('.wrap'); wrap.prepend(band, bar);
   const rf = el('button', '↻', 'btn ghost'); rf.type = 'button'; rf.title = 'تحديث'; rf.onclick = () => location.reload();
   ['ibBtn', 'spBtn', 'hcBtn'].forEach(id => { const b = $(id); if (b) { r.append(b); b.classList.add('ghost'); } }); r.append(rf);
   const sp = $('spBtn'); if (sp) sp.textContent = '🛠'; const hc = $('hcBtn'); if (hc) { hc.textContent = '💬'; hc.title = 'اسأل'; } if (sp) sp.title = 'مشكلة / طلب تعديل';
-  const sync = () => { const on = $('login').hidden && !$('tabs').hidden; bar.hidden = !on; try { const n = document.querySelector('#who,#meName,.me'); who.textContent = ($('who') && $('who').textContent) || 'Luxury VMS'; } catch (e) { who.textContent = 'Luxury VMS'; } };
+  const sync = () => { const on = $('login').hidden && !$('tabs').hidden; bar.hidden = !on; band.hidden = !on; try { const n = document.querySelector('#who,#meName,.me'); who.textContent = ($('who') && $('who').textContent) || 'Luxury VMS'; } catch (e) { who.textContent = 'Luxury VMS'; } };
   new MutationObserver(sync).observe($('who'), { childList: true, characterData: true, subtree: true }); new MutationObserver(sync).observe($('login'), { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(sync).observe($('tabs'), { attributes: true, attributeFilter: ['hidden'] }); sync();
 })();
 </script>
