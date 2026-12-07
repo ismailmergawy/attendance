@@ -316,7 +316,7 @@ function t12(s){ const m = String(s||'').match(/^(\d{1,2}):(\d{2})$/); if (!m) r
 const SRV_KEY = 'lvms_srv';
 function srvGet(){ try { return localStorage.getItem(SRV_KEY) || ''; } catch(e){ return ''; } }
 function srvSet(u){ try { localStorage.setItem(SRV_KEY, u); } catch(e){} }
-let API = srvGet() ? srvGet() + '/hr/exec' : 'https://script.google.com/macros/s/AKfycbyDWEWwOxTNfRb5opdWhLbDNS3Ts7_noBkWLvKJizIyixA7dbG-3bQrvnOLku5VVT4e/exec';
+let API = (srvGet() || 'https://luxury-vms-ops.onrender.com') + '/hr/exec';
 function moved(j){ if (!j || !j.moved) return false; const base = String(j.moved).replace(/\/(hr\/)?exec$/, ''); if (!/^https:\/\//.test(base) || base === srvGet()) return false;
   srvSet(base); API = base + '/hr/exec'; OPS = base + '/exec'; return true; }
 async function call(fn, ...args){
@@ -517,7 +517,7 @@ function salShow(r){ const B = $('salBox'); B.textContent = ''; B.className = ''
 $('salGo').onclick = async () => { $('salBox').textContent = 'بيحمّل…'; try { salShow(await ops('mySalary')); $('salGo').textContent = '↻'; } catch(e){ $('salBox').textContent = clean(e.message); } };
 
 /* ---------- expenses: saved in the Operations system and posted on the job's Asana task ---------- */
-let OPS = srvGet() ? srvGet() + '/exec' : 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
+let OPS = (srvGet() || 'https://luxury-vms-ops.onrender.com') + '/exec';
 let PF = [];
 async function ops(fn, ...args){
   let r; const t0 = Date.now();
@@ -530,8 +530,14 @@ let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PR
 let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_T < 60000) return; DUTY_T = Date.now(); const B = $('dutyBox'); if (!B) return;
   let r; try { r = await ops('myDuties'); } catch (e) { return; } B.textContent = ''; if (!r.list.length) { B.hidden = true; return; }
   const late = r.list.filter(d => d.late).length, h = el('div'); h.style.cssText = 'display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px'; h.append(el('span', '📋 المطلوب منك (' + r.list.length + ')'), el('span', late ? '🔴 ' + late + ' متأخر' : '✓ في الميعاد')); B.append(h);
-  r.list.slice(0, 6).forEach(d => { const row = el('div'); row.style.cssText = 'padding:6px 0;border-top:1px solid rgba(128,128,128,.2);' + (d.late ? 'color:#C0392B' : ''); row.append(el('div', d.what), el('div', (d.late ? 'متأخر — كان ' : 'قبل ') + d.due.slice(5).replace('-', '/').replace(' 00:00', ''), 'muted')); B.append(row); });
+  if (r.week && r.week.closed) { const w = r.week; B.append(el('div', 'آخر 7 أيام: قفلت ' + w.closed + ' · ' + w.onPct + '% في الميعاد · متوسط ' + (w.avgH < 1 ? 'أقل من ساعة' : w.avgH + ' ساعة'), 'muted')); }
+  r.list.slice(0, 6).forEach(d => { const row = el('div'); row.onclick = () => dutyGo(d.link); row.style.cssText = 'cursor:pointer;padding:6px 0;border-top:1px solid rgba(128,128,128,.2);' + (d.late ? 'color:#C0392B' : ''); row.append(el('div', d.what), el('div', (d.late ? 'متأخر — كان ' : 'قبل ') + d.due.slice(5).replace('-', '/').replace(' 00:00', ''), 'muted')); B.append(row); });
   B.hidden = false; }
+// a duty line opens the place to do it: the expense questions, a car, or the Ops system for office work
+function dutyGo(link){ link = String(link || '');
+  if (link === 'exp:ask') { tab('exp'); setTimeout(() => { const c = $('xAskC'); if (c && !c.hidden) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 900); return; }
+  if (/^car:/.test(link)) { tab('car'); return; }
+  if (/^(job|stl|col|fu|page|sup):/.test(link)) { location.href = 'https://luxury-vms-ops.onrender.com/?page=admin'; } }
 function tab(t){ TAB = t; dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
 $('tAtt').onclick = () => tab('att'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }

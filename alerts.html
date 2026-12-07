@@ -39,7 +39,7 @@ button:disabled{opacity:.6}
 function srvGet(){ try { return localStorage.getItem('lvms_srv') || ''; } catch(e){ return ''; } }
 function moved(j){ if (!j || !j.moved) return false; const base = String(j.moved).replace(/\/(hr\/)?exec$/, ''); if (!/^https:\/\//.test(base) || base + '/exec' === OPS) return false;
   try { localStorage.setItem('lvms_srv', base); } catch(e){} OPS = base + '/exec'; return true; }
-let OPS = srvGet() ? srvGet() + '/exec' : 'https://script.google.com/macros/s/AKfycbxwXpKR8Le67ijMB5piBEgDF5E4WKtxXjlwoPCzjN6bvqEB0wuw2OWakVGGJk5-2FFiKQ/exec';
+let OPS = (srvGet() || 'https://luxury-vms-ops.onrender.com') + '/exec';
 let PIN = null; try { PIN = localStorage.getItem('alertsPin'); } catch (e) {}
 const $ = id => document.getElementById(id), B = $('body'), M = $('msg');
 const say = (t, bad) => { M.className = 'msg ' + (bad ? 'err' : 'ok'); M.textContent = t; };
