@@ -81,6 +81,7 @@ li:last-child{border-bottom:0}
 
   <!-- Main -->
   <div class="tabs" id="tabs" hidden><button id="tAtt" class="on">⏱ الحضور</button><button id="tCar" hidden>🚗 العربيات</button><button id="tExp">💸 المصاريف</button><button id="tRev" hidden>🧾 مراجعة <span id="nRev"></span></button></div>
+  <div id="dutyBox" class="card" hidden style="margin:0 0 12px;border-inline-start:4px solid #B08D4A"></div>
 
   <!-- Expenses (go to the Operations system) -->
   <section id="exp" hidden style="display:flex;flex-direction:column;gap:14px">
@@ -525,7 +526,13 @@ async function ops(fn, ...args){
   const j = await r.json(); if (fn !== 'tick') { PF.push([fn, Date.now() - t0]); if (PF.length > 300) PF.shift(); } if (!j.ok) { if (moved(j)) return ops(fn, ...args); throw new Error(j.error); } return j.data;
 }
 let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PREC = null, XJC = [], XDEALS = null, DREC = null;
-function tab(t){ TAB = t; $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
+/* 📋 «المطلوب منك» — what the system expects from this person, with the deadline (late in red) */
+let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_T < 60000) return; DUTY_T = Date.now(); const B = $('dutyBox'); if (!B) return;
+  let r; try { r = await ops('myDuties'); } catch (e) { return; } B.textContent = ''; if (!r.list.length) { B.hidden = true; return; }
+  const late = r.list.filter(d => d.late).length, h = el('div'); h.style.cssText = 'display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px'; h.append(el('span', '📋 المطلوب منك (' + r.list.length + ')'), el('span', late ? '🔴 ' + late + ' متأخر' : '✓ في الميعاد')); B.append(h);
+  r.list.slice(0, 6).forEach(d => { const row = el('div'); row.style.cssText = 'padding:6px 0;border-top:1px solid rgba(128,128,128,.2);' + (d.late ? 'color:#C0392B' : ''); row.append(el('div', d.what), el('div', (d.late ? 'متأخر — كان ' : 'قبل ') + d.due.slice(5).replace('-', '/').replace(' 00:00', ''), 'muted')); B.append(row); });
+  B.hidden = false; }
+function tab(t){ TAB = t; dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
 $('tAtt').onclick = () => tab('att'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }
 async function xLoad(){ iLoad();
