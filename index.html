@@ -114,7 +114,7 @@ li:last-child{border-bottom:0}
       <div class="msg" id="xListMsg"></div>
       <div class="card"><h2>آخر مصاريفك</h2><ul id="xMine"><li class="muted">—</li></ul></div>
       <div class="card" id="xAskC" hidden></div>
-      <div class="card" id="xStlC" hidden><h2>👜 عهدتي وتصفياتي</h2><div class="muted" id="xBal"></div><ul id="xStl"></ul><div id="xStlD"></div></div>
+      <div class="card" id="xStlC" hidden><h2>👜 عهدتي وتصفياتي</h2><button class="btn" id="csBtn" style="margin:4px 0 10px">📄 كشف حساب العهدة</button><div class="muted" id="xBal"></div><ul id="xStl"></ul><div id="xStlD"></div></div>
     </div>
     <div id="xForm" hidden style="display:flex;flex-direction:column;gap:12px">
       <div class="top"><h1>مصروف جديد</h1><button class="link" id="xBack">رجوع</button></div>
@@ -542,6 +542,45 @@ function xJobs(){
 }
 $('xPick').onchange = () => { const j = XJOBS.find(x => x.jobNo === $('xPick').value); if (j) xOpen(j); };
 // my custody: what I hold now, and every settlement Ibrahim signed with me — tap one to see its lines
+/* 📄 كشف حساب العهدة — like a bank statement, month by month: if the cash in my hand doesn't match, I find the line myself */
+const CS_MON = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+async function csOpen(ym){ let V = $('csV'); const f = n => Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 2});
+  if (!V) { V = el('div'); V.id = 'csV'; V.style.cssText = 'position:fixed;inset:0;z-index:60;background:#eef0f3;overflow:auto;padding-bottom:40px'; document.body.append(V); }
+  V.textContent = ''; V.hidden = false;
+  const top = el('div'); top.style.cssText = 'position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:#0f1a2e;color:#fff';
+  const x = el('button', '✕'); x.style.cssText = 'background:#fff;color:#0f1a2e;border:0;border-radius:10px;min-width:44px;padding:8px 12px;font-size:16px'; x.onclick = () => { V.hidden = true; };
+  top.append(el('b', '📄 كشف حساب العهدة'), x); V.append(top);
+  const W = el('div'); W.style.cssText = 'max-width:760px;margin:12px auto;padding:0 10px'; W.append(el('div', 'بيحمّل…', 'muted')); V.append(W);
+  let r; try { r = await ops('myCustodyStmt', ym || ''); } catch (e) { W.textContent = clean(e.message); return; } W.textContent = '';
+  const sm = document.createElement('select'); sm.style.cssText = 'width:100%;margin-bottom:10px';
+  r.months.forEach(m => { const o = el('option', CS_MON[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4)); o.value = m; sm.append(o); }); sm.value = r.month; sm.onchange = () => csOpen(sm.value); W.append(sm);
+  const P = el('div'); P.style.cssText = 'background:#fff;border-radius:12px;padding:12px;box-shadow:0 2px 10px rgba(0,0,0,.06)';
+  const S = el('div'); S.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px';
+  const box = (t, v, big) => { const d = el('div'); d.style.cssText = 'border:1px solid #e3e0d8;border-radius:10px;padding:8px;text-align:center' + (big ? ';background:#0F1B2D;color:#fff;border-color:#0F1B2D' : ''); const a = el('div', t); a.style.cssText = 'font-size:12px;color:' + (big ? '#d9c49a' : '#666'); const b = el('b', f(v)); b.style.fontSize = '17px'; d.append(a, b); return d; };
+  S.append(box('رصيد أول الشهر', r.open), box('استلمت', r.in), box('صرفت', r.out), box(r.close < 0 ? 'الشركة مديونة لك' : 'معاك دلوقتي', Math.abs(r.close), true)); P.append(S);
+  if (r.status !== 'none') { const st = el('div', r.status === 'done' ? '✓ تمت التصفية' : '⏳ تحت التصفية — ' + r.unsettled.n + ' بند = ' + f(r.unsettled.amt));
+    st.style.cssText = 'display:inline-block;padding:5px 12px;border-radius:999px;font-weight:700;font-size:13px;margin-bottom:10px;' + (r.status === 'done' ? 'background:#e5f4e4;color:#1d6b2a' : 'background:#f9eeda;color:#8a5a00'); P.append(st); }
+  const T = document.createElement('table'); T.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px';
+  const cell = (t, cs, tag) => { const c = document.createElement(tag || 'td'); c.textContent = t; c.style.cssText = 'padding:6px 3px;border-bottom:1px solid #eee;vertical-align:top;' + (cs || ''); return c; };
+  const N = 'text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums;';
+  const narrow = window.innerWidth < 560;   // phone: استلمت / صرفت in one column (green + / red −) so the balance stays on screen
+  const h = document.createElement('tr'); (narrow ? ['التاريخ', 'البيان', 'استلمت / صرفت', 'الرصيد'] : ['التاريخ', 'البيان', 'استلمت', 'صرفت', 'الرصيد']).forEach(t => h.append(cell(t, 'background:#0F1B2D;color:#fff;font-weight:600;text-align:right', 'th'))); T.append(h);
+  const row = (a, b, c, d, e, bg) => { const tr = document.createElement('tr'); tr.append(cell(a, N), b);
+    if (narrow) { const m = el('td'); m.style.cssText = 'padding:6px 3px;border-bottom:1px solid #eee;vertical-align:top;' + N; if (c) { const x = el('div', '+' + c); x.style.cssText = 'color:#1d6b2a;direction:ltr'; m.append(x); } if (d) { const y = el('div', '−' + d); y.style.cssText = 'color:#b42318;direction:ltr'; m.append(y); } tr.append(m); }
+    else tr.append(cell(c, N + 'color:#1d6b2a'), cell(d, N + 'color:#b42318'));
+    tr.append(cell(e, N + 'font-weight:600')); if (bg) tr.style.cssText = 'background:#f6f4ee;font-weight:700'; return tr; };
+  T.append(row('', cell('رصيد أول الشهر'), '', '', f(r.open), 1));
+  r.lines.forEach(l => { const it = cell(l.item); const tg = (t, c) => { const s = el('span', t); s.style.cssText = 'font-size:10.5px;padding:1px 6px;border-radius:6px;margin-inline-start:4px;white-space:nowrap;' + c; it.append(s); };
+    if (l.own) tg('من جيبك', 'background:#e7f1fb;color:#1d4f8a'); if (l.kind === 'spend') tg(l.settled ? '✓ اتصفّى' : '⏳ تحت التصفية', l.settled ? 'background:#e5f4e4;color:#1d6b2a' : 'background:#f9eeda;color:#8a5a00');
+    if (l.car || l.note) { const sm2 = el('small', [l.car, l.note].filter(Boolean).join(' · ')); sm2.style.cssText = 'display:block;color:#777;font-size:11px;margin-top:2px'; it.append(sm2); }
+    T.append(row(l.date.slice(8, 10) + '/' + l.date.slice(5, 7), it, l.in ? f(l.in) : '', l.out ? f(l.out) : '', f(l.bal))); });
+  if (!r.lines.length) { const tr = document.createElement('tr'), c = cell('مفيش حركة في الشهر ده', 'text-align:center;color:#888'); c.colSpan = narrow ? 4 : 5; tr.append(c); T.append(tr); }
+  T.append(row('', cell('الإجمالي'), f(r.in), f(r.out), f(r.close), 1));
+  const tw = el('div'); tw.style.overflowX = 'auto'; tw.append(T); P.append(tw);
+  if (r.close < 0) P.append(el('div', 'الرصيد بالسالب = دفعت من جيبك أكتر من العهدة، والشركة مديونة لك بـ ' + f(-r.close) + ' جنيه.', 'muted'));
+  P.append(el('div', 'لو الفلوس اللي معاك مش زي الرصيد، دوّر على السطر الغلط هنا وقول لدكتور إبراهيم.', 'muted'));
+  W.append(P); }
+$('csBtn').onclick = () => csOpen('');
 function xStl(m){ const c = $('xStlC'), ul = $('xStl'); ul.textContent = ''; $('xStlD').textContent = ''; if (!m) { c.hidden = true; return; }
   const f = n => Number(n || 0).toLocaleString('en-US'); c.hidden = false;
   const B = $('xBal'); B.textContent = ''; B.className = '';
