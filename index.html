@@ -535,6 +535,10 @@ let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_
   B.hidden = false; }
 // a duty line opens the place to do it: the expense questions, a car, or the Ops system for office work
 function dutyGo(link){ link = String(link || '');
+  if (/^task:/.test(link)) { const id = link.slice(5); (async () => { try { const L = await ops('taskList', { done: true }); const t = (L || []).find(x => x.id === id);
+      if (!t || t.status !== 'Open') { alert('المهمة دي اتقفلت'); return dutyLoad(); }
+      const note = prompt('📌 ' + t.what + '\n\nخلصتها؟ اكتب كلمة عن اللي اتعمل (اختياري) ودوس OK', ''); if (note === null) return;
+      await ops('taskDone', id, note); alert('✅ اتقفلت — ' + t.by + ' هيعرف'); dutyLoad(); } catch (e) { alert(clean(e.message)); } })(); return; }
   if (link === 'exp:ask') { tab('exp'); setTimeout(() => { const c = $('xAskC'); if (c && !c.hidden) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 900); return; }
   if (/^car:/.test(link)) { tab('car'); return; }
   if (/^(job|stl|col|fu|page|sup):/.test(link)) { location.href = 'https://luxury-vms-ops.onrender.com/?page=admin'; } }
