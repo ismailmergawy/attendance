@@ -870,14 +870,18 @@ $('xSave').onclick = async () => {
 let CJOBS = [], CCUR = null, CPHASE = 1, CPROBED = false, CME = null, CFORM = null, CFKEY = '', CPH = [];
 const CSL = {Request:'طلب جديد',Received:'اتستلمت',Inspected:'اتفحصت',Estimate:'مقايسة',ClientApproved:'العميل وافق',Working:'تشغيل',QC:'فحص بعد الإصلاح',Invoice:'فاتورة',Delivered:'اتسلمت',Paid:'اتحصلت'};
 const CSHORT = {Request:'وصول',Received:'استلام',Inspected:'فحص',Estimate:'مقايسة',ClientApproved:'موافقة',Working:'تشغيل',QC:'مراجعة',Invoice:'فاتورة',Delivered:'تسليم',Paid:'تحصيل'};
-const L2 = [['ok','تمام'],['issue','فيه ملاحظة']], L3 = [['good','جيد'],['fair','مقبول'],['fix','يحتاج إصلاح']];
-const INSP = [['المحرك',['صوت المحرك','تسريب زيت','سير الموتور','الرادياتير والخراطيم','مستوى الزيت','مياه التبريد']],['الفرامل',['تيل أمامي','تيل خلفي','الطنابير / الديسكات','زيت الفرامل']],
-  ['العفشة والدركسيون',['مساعدين أمامي','مساعدين خلفي','المقصات والجلب','بلي العجل','الدركسيون']],['الكاوتش',['كاوتش أمامي','كاوتش خلفي','الاستبن','ضغط الهواء']],
-  ['الكهرباء',['البطارية','الإضاءة الأمامية والخلفية','لمبات التابلوه','الشاشة والأزرار']],['التكييف',['التبريد','فلتر التكييف']],['الفتيس',['نقل السرعات','تسريب الفتيس']],
-  ['البودي والزجاج',['الزجاج والمرايات','المساحات','الأبواب والكوالين']],['التجربة',['Road test','OBD scan']]];
+const L2 = [['ok','تمام'],['issue','فيه ملاحظة']], L3 = [['good','جيد'],['fair','مقبول'],['fix','تغيير']], LI = [['ok','موجود'],['no','مش موجود']];
+/* Ismail 9/12: tap only, no writing. جيد = تمام · مقبول = يتغيّر قريب · تغيير = بينزل ملاحظة لوحده.
+   Three checks: what you see by eye at reception · the check after reception (bonnet open + a drive, no lift) · the workshop check on the lift. */
+const INSP = [['المحرك (الكبوت مفتوح)',['صوت المحرك','مستوى الزيت','مياه التبريد','سير الموتور','تسريب ظاهر']],['السوائل',['زيت الفرامل','زيت الباور','مياه المساحات']],
+  ['الكهرباء',['البطارية','الإضاءة كلها','لمبات التابلوه']],['التكييف',['التبريد']],['الكاوتش',['تآكل الكاوتش','ضغط الهواء','الاستبن']],
+  ['التجربة على الطريق',['الفرامل (الإحساس والصوت)','الدركسيون','صوت العفشة في المطبات','العربية بتشد يمين أو شمال','نقل الفتيس','OBD scan']]];
+const WSHOP = [['الفرامل',['تيل أمامي','تيل خلفي','الديسكات / الطنابير']],['العفشة',['مساعدين أمامي','مساعدين خلفي','المقصات والجلب','بلي العجل','الكرونة والأكسات','علبة الدركسيون والبياضات']],
+  ['تحت العربية',['تسريب زيت موتور','تسريب زيت فتيس','الكرتيرة','الشكمان']],['التبريد والتكييف',['الرادياتير والخراطيم','فلتر التكييف']]];
 const CFORMS = {
-  Reception:{title:'استلام العربية', km:true, fuel:true, complaint:true, photos:4, levels:L2, groups:[['بره العربية',['خدوش أو خبطات (صوّرها)','الزجاج والمرايات','الجنوط والكاوتش']],['جوه العربية',['لمبات التابلوه وهي دايرة','التكييف','الاستبن والعدة','حاجات شخصية في العربية','الرخصة / الأوراق','عدد المفاتيح']]], find:'ملاحظات الاستلام', ok:'اتحفظ الاستلام'},
-  Inspection:{title:'فحص العربية', levels:L3, groups:INSP, find:'ملاحظات الفحص (كل حاجة لاحظتها)', ok:'اتحفظ الفحص', need:'fix'},
+  Reception:{title:'استلام العربية', km:true, fuel:true, complaint:true, photos:4, levels:L3, groups:[['بره العربية (بالعين)',['البودي — خدوش أو خبطات (صوّرها)','الزجاج','المرايات','الجنوط','شكل الكاوتش','الإضاءة الأمامية والخلفية']],['جوه العربية',['لمبات التابلوه وهي دايرة','التكييف بيبرد','الشاشة والأزرار','الفرش']],['الحاجات اللي في العربية',['الاستبن والعدة','الرخصة والأوراق','مفتاح احتياطي','حاجات شخصية للعميل'],LI]], find:'ملاحظات الاستلام (لو حابب)', ok:'اتحفظ الاستلام'},
+  Inspection:{title:'فحص بعد الاستلام (من غير رافعة)', levels:L3, groups:INSP, find:'ملاحظات (لو حابب)', ok:'اتحفظ الفحص', need:'fix'},
+  Workshop:{title:'🔧 فحص الورشة (على الرافعة)', levels:L3, groups:WSHOP, find:'ملاحظات (لو حابب)', ok:'اتحفظ فحص الورشة', need:'fix'},
   QC:{title:'فحص بعد الإصلاح', levels:L2, groups:null, find:'ملاحظات', ok:'اتحفظ الفحص بعد الإصلاح'},
   Delivery:{title:'تسليم العربية', km:true, receivedBy:true, levels:L2, groups:[['وقت التسليم',['العربية نضيفة جوه وبره','مفيش لمبات في التابلوه','الحاجات الشخصية والأوراق رجعت','القطع القديمة اترجعت أو اتعرضت على العميل','الشغل اللي اتعمل اتشرح للعميل']]], find:'ملاحظات التسليم', ok:'اتسجل التسليم'}};
 function el(t, txt, cls){ const e = document.createElement(t); if (txt !== undefined && txt !== null) e.textContent = txt; if (cls) e.className = cls; return e; }
@@ -1013,6 +1017,7 @@ function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = 
       if (k[x[0]]) b.style.opacity = '.65'; ck.append(b); });
     N.append(ck); }
   else if (j.status === 'Working' || j.status === 'ClientApproved') a.append(cbtn('+ مقايسة إضافية', 'ghost', () => cEstOpen(j))); else a.style.gridTemplateColumns = '1fr';
+  if (['Received', 'Inspected', 'Estimate', 'ClientApproved', 'Working'].indexOf(j.status) >= 0 || (j.asana && (j.checks || {}).Reception && !(j.checks || {}).Delivery)) { const w = cbtn(((j.checks || {}).Workshop ? '✓ ' : '') + '🔧 فحص الورشة (على الرافعة)', 'ghost', () => cCheck(j, 'Workshop')); w.style.marginTop = '8px'; N.append(w); }
   N.append(a); const mn = cMoney(j); if (mn) N.append(mn);
   if (j.canBudget) { const w = el('div'); w.style.cssText = 'margin-top:10px;display:grid;gap:6px';
     const lab = (t, id) => { const l = el('label', t); l.htmlFor = id; return l; };
@@ -1081,9 +1086,10 @@ function cTrip(j){ const T = $('cjTrip'); T.textContent = '';
   if (u) { const b = el('a', '🗺 افتح الخريطة', 'btn ghost'); b.href = u; b.target = '_blank'; b.style.cssText = 'display:block;text-align:center;text-decoration:none'; T.append(b); }
   T.append(el('div', 'الرسالة بتتفتح على WhatsApp جاهزة — دوس إرسال. وبيتسجل للمكتب إنك اتحركت/وصلت.', 'muted')); }
 /* checks */
+let CHKADV = false;   // the «advanced» checklist (a note per item) comes later, once the team is used to tapping
 function cSeg(d, note, levels, need){ const seg = el('div', null, 'seg');
   levels.forEach(o => { const b = el('button', o[1]); b.type = 'button';
-    b.onclick = () => { d.dataset.s = o[0]; seg.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'on ' + o[0]; const showN = o[0] !== 'ok' && o[0] !== 'good'; note.hidden = !showN; note.placeholder = o[0] === need ? 'إيه اللي محتاج يتصلح؟ (إجباري)' : 'الملاحظة'; if (showN) note.focus(); };
+    b.onclick = () => { d.dataset.s = o[0]; seg.querySelectorAll('button').forEach(x => x.className = ''); b.className = 'on ' + (o[0] === 'no' ? 'issue' : o[0]); const showN = CHKADV && o[0] !== 'ok' && o[0] !== 'good'; note.hidden = !showN; note.placeholder = 'الملاحظة (لو حابب)'; };
     seg.append(b); }); return seg; }
 function cCheck(j, key){ CCUR = j; CFKEY = key; CFORM = CFORMS[key]; CPH = []; $('ckPhotos').value = ''; $('ckPhN').textContent = '';
   $('ckTitle').textContent = CFORM.title; $('ckJob').textContent = j.client; $('ckCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
@@ -1099,14 +1105,14 @@ function cCheck(j, key){ CCUR = j; CFKEY = key; CFORM = CFORMS[key]; CPH = []; $
   groups.forEach(g => { if (!g[1].length) return; box.append(el('div', g[0], 'grp'));
     g[1].forEach(name => { const d = el('div', null, 'chk'); d.dataset.name = (CFORM.groups ? '' : g[0] === 'الشغل اللي اتعمل' ? '' : 'مراجعة: ') + name; d.dataset.s = '';
       const note = el('input'); note.hidden = true; note.setAttribute('aria-label', 'ملاحظة ' + name);
-      d.append(el('b', name), cSeg(d, note, CFORM.levels, CFORM.need), note); box.append(d); }); });
+      d.append(el('b', name), cSeg(d, note, g[2] || CFORM.levels, CFORM.need), note); box.append(d); }); });
   $('ckFindLbl').textContent = CFORM.find; $('ckFind').value = ''; csay('ckMsg', ''); $('ckPhLbl').textContent = CFORM.photos ? '📷 صور إجباري: ' + CFORM.photos + ' على الأقل — قدام، ورا، الجنبين، والعداد' : '📷 صور (لو حابب) — صوّر أو اختار من الصور'; cView('cChk'); }
 $('ckPhotos').onchange = function(){ CPH = []; const fs = [...(this.files || [])].slice(0, 10); $('ckPhN').textContent = fs.length ? 'بيجهّز ' + fs.length + ' صورة…' : '';
   let n = 0; fs.forEach(f => shrink(f, d => { CPH.push(d); n++; if (n === fs.length) $('ckPhN').textContent = '✓ ' + fs.length + ' صورة جاهزة'; })); };
 $('ckSave').onclick = async function(){
   const items = {}; let missing = 0, noNote = 0;
   $('ckItems').querySelectorAll('.chk').forEach(d => { if (!d.dataset.s) { missing++; return; } const n = d.querySelector('input').value.trim();
-    if (CFORM.need && d.dataset.s === CFORM.need && !n) noNote++; items[d.dataset.name] = {s: d.dataset.s, n}; });
+    items[d.dataset.name] = {s: d.dataset.s, n}; });
   if (CFORM.km && !$('ckKm').value) return csay('ckMsg', 'اكتب الكيلومترات', true);
   if (CFORM.photos && CPH.length < CFORM.photos) return csay('ckMsg', 'صوّر العربية: ' + CFORM.photos + ' صور على الأقل (اتصور ' + CPH.length + ')', true);
   if (CFORM.receivedBy && !$('ckRecBy').value.trim()) return csay('ckMsg', 'اكتب العربية اتسلمت لمين', true);
