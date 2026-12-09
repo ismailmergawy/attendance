@@ -803,7 +803,7 @@ $('xPhoto').onchange = function(){ const f = this.files && this.files[0]; XREC =
   const img = new Image(), url = URL.createObjectURL(f);
   img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const d = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(url); XREC = {data: d.split(',')[1], mime: 'image/jpeg'}; $('xPrev').src = d; $('xPrev').hidden = false; };   // the photo is only the receipt — no AI writing the lines (Ismail 6/12)
+    const d = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(url); XREC = {data: d.split(',')[1], mime: 'image/jpeg'}; $('xPrev').src = d; $('xPrev').hidden = false; xScan(); };   // the receipt is read and its lines written in again (Ismail 9/12; it was off since 6/12) — the employee checks them before saving
   img.onerror = () => { $('xMsg').className = 'msg err'; $('xMsg').textContent = 'الصورة مفتحتش، جرّب تاني'; }; img.src = url; };
 /* 🤖 the receipt is read and its lines written in — the employee checks them against the paper and saves */
 async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s = $('xScan'); s.className = 'msg'; s.textContent = '🔍 بيقرا الإيصال…';
