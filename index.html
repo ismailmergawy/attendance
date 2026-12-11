@@ -541,6 +541,7 @@ function dutyGo(link){ link = String(link || '');
       const AK = t.kind === 'Ask'; const note = prompt(AK ? '❓ ' + t.by + ' بيسأل:\n' + t.what + '\n\nاكتب ردك ودوس OK' : '📌 ' + t.what + '\n\nخلصتها؟ اكتب كلمة عن اللي اتعمل (اختياري) ودوس OK', ''); if (note === null) return; if (AK && !note.trim()) { alert('اكتب ردك'); return; }
       await ops('taskDone', id, note); alert(AK ? '💬 ردك وصل لـ ' + t.by : '✅ اتقفلت — ' + t.by + ' هيعرف'); dutyLoad(); } catch (e) { alert(clean(e.message)); } })(); return; }
   if (link === 'exp:ask') { tab('exp'); setTimeout(() => { const c = $('xAskC'); if (c && !c.hidden) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 900); return; }
+  if (link === 'tg:link') { const c = $('tgCard'); c.hidden = false; tgShow(); pushShow(); setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); return; }
   if (/^car:/.test(link)) { tab('car'); return; }
   if (/^(job|stl|col|fu|page|sup):/.test(link)) { location.href = 'https://luxury-vms-ops.onrender.com/?page=admin'; } }
 function tab(t){ TAB = t; dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
