@@ -62,6 +62,7 @@ li:last-child{border-bottom:0}
 .qrbig{display:block;padding:22px 12px;font-size:20px;font-weight:700;border-radius:16px;background:var(--accent);color:#fff;border:0;cursor:pointer;text-align:center}
 .qrbig.rec{background:#C0392B;animation:qrp 1s infinite}@keyframes qrp{50%{opacity:.6}}
 .qrstep img.pv{width:100%;max-height:260px;object-fit:cover;border-radius:12px}.qrth{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.qrth img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.qrck{display:flex;flex-direction:column;gap:6px;text-align:right;padding:10px 0;border-bottom:1px solid var(--line)}.qrck b{font-size:16px}.qrckb{display:flex;gap:6px}.qrckb button{flex:1;padding:12px 4px;font-size:15px}.qrckb button.ok{background:#2E8B57;color:#fff;border-color:#2E8B57}.qrckb button.bad{background:#C0392B;color:#fff;border-color:#C0392B}
 .qrkm{font-size:34px;text-align:center;font-weight:700;letter-spacing:1px}.qrfuel{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.qrfuel button{padding:12px 0;font-size:15px}
 .next{color:var(--accent);font-weight:600;font-size:14px;margin-top:6px}
 .chk{padding:10px 0;border-top:1px solid var(--line)}.chk b{display:block;font-size:14px;margin-bottom:6px}.chk input{margin-top:6px}
@@ -1143,23 +1144,43 @@ $('ckSave').onclick = async function(){
 
 /* 📸 «الاستلام في دقيقة» (Ismail 12/12): one thing per screen, no typing — 4 photos, the dashboard (the AI reads km + fuel),
    a voice note for the client's complaint (the AI writes it), then «✅ استلمت». */
-const QR_PH = [['🚗', 'صوّر العربية من قدّام'], ['🚙', 'صوّر العربية من ورا'], ['➡️', 'صوّر الجنب اليمين'], ['⬅️', 'صوّر الجنب الشمال']];
+const QR_PH = [['🚗', 'صوّر العربية من قدّام'], ['🚙', 'صوّر العربية من ورا'], ['➡️', 'صوّر الجنب اليمين'], ['⬅️', 'صوّر الجنب الشمال'], ['🪪', 'صوّر الرخصة']];
+// Ismail's reception list (12/12) — things you check by eye; «🔧 محتاج إصلاح» opens an optional note right away
+const QR_CK = [['⚙️', 'تحت الكبوت', ['مستوى زيت الموتور', 'تسريب زيت', 'مستوى مياه التبريد', 'تسريب مياه']],
+  ['💡', 'برّه العربية', ['المساحات ورشاشات المياه', 'الأنوار (فيه حاجة فاصلة؟)', 'الكاوتش (حالته وتاريخه)']],
+  ['🔑', 'الأبواب والكوالين', ['السنتر لوك', 'كوالين الأبواب', 'كالون الشنطة', 'الكبوت', 'غطا تانك البنزين']],
+  ['🪟', 'جوه العربية', ['الزجاج بيطلع وينزل (الـ 4 أبواب)', 'المرايات', 'فتحة السقف', 'كل الزراير جوه العربية']]];
+const QR_NA = { 'فتحة السقف': 1 };
 let QR = null;
-function qrOpen(j){ CCUR = j; QR = { j, st: 0, ph: [], url: [] }; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qrDraw(); }
-function qrDraw(){ const S = $('qrStep'), st = QR.st, N = 5; S.textContent = ''; csay('qrMsg', '');
+function qrOpen(j){ CCUR = j; QR = { j, st: 0, ph: [], url: [], it: {} }; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qrDraw(); }
+function qrDraw(){ const S = $('qrStep'), st = QR.st, NP = QR_PH.length, N = NP + QR_CK.length + 1; S.textContent = ''; csay('qrMsg', '');
   const bar = $('qrBar'); bar.textContent = ''; for (let i = 0; i < N; i++) { const d = el('i'); if (i <= st) d.className = 'on'; bar.append(d); }
   const back = st ? cbtn('↩ الخطوة اللي فاتت', 'ghost', () => { QR.st = st - 1; qrDraw(); }) : null;
-  if (st < 4) { const P = QR_PH[st]; S.append(el('div', P[0], 'ico'), el('h2', P[1]));
+  if (st < NP) { const P = QR_PH[st]; S.append(el('div', P[0], 'ico'), el('h2', P[1]));
     if (QR.url[st]) { const im = el('img'); im.className = 'pv'; im.src = QR.url[st]; S.append(im); }
     const lb = el('label', QR.url[st] ? '📷 صوّر تاني' : '📷 صوّر', 'qrbig'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.hidden = true; lb.append(inp);
     inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; csay('qrMsg', 'بيجهّز الصورة…');
       shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; QR.st++; qrDraw(); }); };
     S.append(lb); if (QR.url[st]) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); }));
     if (back) S.append(back); return; }
-  // 4 — review and save
-  S.append(el('div', '✅', 'ico'), el('h2', 'راجع واستلم')); const T = el('div', null, 'qrth'); T.style.gridTemplateColumns = 'repeat(2,1fr)'; QR.url.forEach(u => { const im = el('img'); im.src = u; T.append(im); }); S.append(T);
+  if (st < NP + QR_CK.length) { const C = QR_CK[st - NP]; S.append(el('div', C[0], 'ico'), el('h2', C[1]));
+    C[2].forEach(k => { const v = QR.it[k] || {}, row = el('div', null, 'qrck'); row.append(el('b', k));
+      const bb = el('div', null, 'qrckb'); const mk = (t, sv, cls) => { const b = cbtn(t, v.s === sv ? cls : 'ghost', () => { QR.it[k] = Object.assign({}, QR.it[k], { s: sv }); if (sv !== 'issue') delete QR.it[k].n; qrDraw(); }); return b; };
+      bb.append(mk('✅ تمام', 'ok', 'ok'), mk('🔧 محتاج إصلاح', 'issue', 'bad')); if (QR_NA[k]) bb.append(mk('مش موجودة', 'na', ''));
+      row.append(bb);
+      if (v.s === 'issue') { const n = el('input'); n.placeholder = 'ملاحظة (اختياري)'; n.value = v.n || ''; n.oninput = () => QR.it[k].n = n.value; row.append(n); }
+      S.append(row); });
+    const all = C[2].every(k => QR.it[k]);
+    if (!all) S.append(cbtn('✅ كله تمام', 'ghost', () => { C[2].forEach(k => { if (!QR.it[k]) QR.it[k] = { s: 'ok' }; }); qrDraw(); }));
+    S.append(cbtn('التالي ←', '', () => { if (!C[2].every(k => QR.it[k])) return csay('qrMsg', 'اختار تمام أو محتاج إصلاح لكل حاجة', true); QR.st++; qrDraw(); }), back); return; }
+  // review and save
+  S.append(el('div', '✅', 'ico'), el('h2', 'راجع واستلم')); const T = el('div', null, 'qrth'); QR.url.forEach(u => { const im = el('img'); im.src = u; T.append(im); }); S.append(T);
+  const bad = Object.keys(QR.it).filter(k => QR.it[k].s === 'issue'), L = el('div'); L.style.cssText = 'text-align:right;line-height:1.9';
+  if (bad.length) bad.forEach(k => L.append(el('div', '🔧 ' + k + (QR.it[k].n ? ' — ' + QR.it[k].n : '')))); else L.append(el('div', '✅ كله تمام'));
+  S.append(L);
   const sv = cbtn('✅ استلمت العربية', 'qrbig', async () => { sv.disabled = true; csay('qrMsg', 'بيحفظ…');
-    try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Reception', items: {}, photos: QR.ph.filter(Boolean), quick: 1 });
+    const items = {}; Object.keys(QR.it).forEach(k => { const v = QR.it[k]; if (v.s !== 'na') items[k] = v.n ? { s: v.s, n: v.n.trim() } : { s: v.s }; });
+    try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Reception', items, photos: QR.ph.filter(Boolean), quick: 1 });
       const nm = QR.j.client; QR = null; await cRefresh(CCUR.jobNo, '📥 اتسلمت — ' + nm + ' · برافو 👏'); } catch (e) { sv.disabled = false; csay('qrMsg', clean(e.message), true); } });
   S.append(sv, back); }
 /* estimate */
