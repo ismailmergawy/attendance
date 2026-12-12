@@ -57,6 +57,12 @@ li:last-child{border-bottom:0}
 .stp{display:grid;gap:3px;margin-top:10px}.stp div{font-size:9.5px;line-height:1.3;overflow-wrap:anywhere;text-align:center;padding-top:6px;border-top:3px solid var(--line);color:var(--muted)}.stp .done{border-color:var(--in)}.stp .cur{border-color:var(--accent);color:var(--fg);font-weight:600}
 .bch{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.bch button{font-size:13px;border-radius:999px;padding:4px 12px;background:var(--bg);border:1px solid var(--line);cursor:pointer}
 .cpill{font-size:12px;font-weight:600;border-radius:999px;padding:1px 10px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.qrbar{display:flex;gap:4px;margin-top:10px}.qrbar i{flex:1;height:6px;border-radius:3px;background:var(--line)}.qrbar i.on{background:var(--accent)}
+.qrstep{text-align:center;display:flex;flex-direction:column;gap:12px;align-items:stretch}.qrstep .ico{font-size:64px;line-height:1}.qrstep h2{font-size:22px;margin:0}
+.qrbig{display:block;padding:22px 12px;font-size:20px;font-weight:700;border-radius:16px;background:var(--accent);color:#fff;border:0;cursor:pointer;text-align:center}
+.qrbig.rec{background:#C0392B;animation:qrp 1s infinite}@keyframes qrp{50%{opacity:.6}}
+.qrstep img.pv{width:100%;max-height:260px;object-fit:cover;border-radius:12px}.qrth{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.qrth img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.qrkm{font-size:34px;text-align:center;font-weight:700;letter-spacing:1px}.qrfuel{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.qrfuel button{padding:12px 0;font-size:15px}
 .next{color:var(--accent);font-weight:600;font-size:14px;margin-top:6px}
 .chk{padding:10px 0;border-top:1px solid var(--line)}.chk b{display:block;font-size:14px;margin-bottom:6px}.chk input{margin-top:6px}
 .chk .seg button.ok{background:var(--in);border-color:var(--in);color:#fff}.chk .seg button.issue,.chk .seg button.fix{background:var(--warn);border-color:var(--warn);color:#fff}.chk .seg button.good{background:var(--in);border-color:var(--in);color:#fff}.chk .seg button.fair{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -190,6 +196,12 @@ li:last-child{border-bottom:0}
         <label for="ckPhotos" id="ckPhLbl">📷 صور (لو حابب) — صوّر أو اختار من الصور</label><input id="ckPhotos" type="file" accept="image/*" multiple><div class="muted" id="ckPhN"></div></div>
       <button class="btn" id="ckSave">حفظ</button>
       <div class="msg" id="ckMsg"></div>
+    </div>
+    <div id="cQR" hidden style="display:flex;flex-direction:column;gap:12px">
+      <div class="top"><h1>📸 استلام العربية</h1><button class="link cBack">رجوع</button></div>
+      <div class="card"><b id="qrJob"></b><div class="muted" id="qrCar"></div><div class="qrbar" id="qrBar"></div></div>
+      <div class="card qrstep" id="qrStep"></div>
+      <div class="msg" id="qrMsg"></div>
     </div>
     <div id="cEst" hidden style="display:flex;flex-direction:column;gap:12px">
       <div class="top"><h1 id="ceTitle">المقايسة</h1><button class="link cBack">رجوع</button></div>
@@ -889,7 +901,7 @@ const CFORMS = {
 function el(t, txt, cls){ const e = document.createElement(t); if (txt !== undefined && txt !== null) e.textContent = txt; if (cls) e.className = cls; return e; }
 function cbtn(txt, cls, fn){ const b = el('button', txt, 'btn ' + (cls || '')); b.type = 'button'; b.onclick = fn; return b; }
 function csay(id, t, bad){ $(id).textContent = t || ''; $(id).className = 'msg' + (bad ? ' err' : t ? ' ok' : ''); }
-function cView(v){ ['cList','cJob','cChk','cEst'].forEach(x => $(x).hidden = x !== v); window.scrollTo(0,0); }
+function cView(v){ if (v !== 'cQR' && typeof REC !== 'undefined' && REC.on) recStop(); ['cList','cJob','cChk','cEst','cQR'].forEach(x => $(x).hidden = x !== v); window.scrollTo(0,0); }
 function money(n){ return Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:2}); }
 async function cProbe(){ if (CPROBED) return; CPROBED = true;
   try { const r = await ops('staffHome'); CPHASE = r.phase || 1; CJOBS = r.jobs; $('tCar').hidden = CPHASE === 1; rBadge(r.rev); bgPull(); } catch(e){ CPROBED = false; } }
@@ -901,14 +913,16 @@ async function cLoad(){ bgPull(); cView('cList'); if (!CJOBS.length) csay('cMsg'
   try { const r = await ops('staffHome'); CJOBS = r.jobs; CPHASE = r.phase || 1; csay('cMsg', ''); cRender(); return r; } catch(e){ csay('cMsg', clean(e.message), true); } }
 $('cReload').onclick = () => cLoad();
 function cNext(j){
+  // 📸 a car Ismail opened straight to the work stage still gets its reception (new cars from 12/12)
+  if (!j.asana && !(j.checks || {}).Reception && ['Received','Inspected','Estimate','ClientApproved','Working','QC'].indexOf(j.status) >= 0 && (j.opened || '') >= '2026-12-12') return ['📸 استلم العربية — دقيقة واحدة', () => qrOpen(j)];
   if (j.asana) { const k = j.checks || {};
-    if (!k.Reception) return ['📥 استلام العربية (صور + عداد + شكوى العميل)', () => cCheck(j, 'Reception')];
+    if (!k.Reception) return ['📸 استلم العربية — دقيقة واحدة', () => qrOpen(j)];
     if (j.pend && !j.draft) return ['⏳ المقايسة عند إسماعيل — أول ما يعتمدها البنود هتظهرلك في «+ مصروف»'];
     if (!j.items.length && !j.draft && !k.Delivery) return ['📝 اكتب المقايسة', () => cEstOpen(j)];
     if (j.draft) return ['📝 كمّل المقايسة (' + j.draft + ') وابعتها', () => cEstOpen(j)];
     if (!k.Delivery) return ['🏁 تسليم العربية للعميل', () => cCheck(j, 'Delivery')];
     return ['✓ اتسلمت — ' + k.Delivery]; }
-  if (j.status === 'Request') return ['استلام العربية', () => cCheck(j, 'Reception')];
+  if (j.status === 'Request') return ['📸 استلم العربية — دقيقة واحدة', () => qrOpen(j)];
   if (j.status === 'Received') return j.type === 'Quick' ? ['مستني الفاتورة من المكتب'] : ['فحص العربية', () => cCheck(j, 'Inspection')];
   if (j.status === 'Inspected') return [j.draft ? 'كمّل المقايسة (' + j.draft + ')' : 'اكتب المقايسة', () => cEstOpen(j)];
   if (j.status === 'Estimate') return ['المقايسة عند إسماعيل / مستنية موافقة العميل'];
@@ -1126,6 +1140,54 @@ $('ckSave').onclick = async function(){
     await cRefresh(CCUR.jobNo, rq && rq.qcFail ? '❌ الفحص بعد الإصلاح رفض — ' + CCUR.client + ' لازم يتصلّح ويتفحص تاني' : CFORM.ok + ' — ' + CCUR.client); }
   catch(e){ csay('ckMsg', clean(e.message), true); }
   this.disabled = false; };
+
+/* 📸 «الاستلام في دقيقة» (Ismail 12/12): one thing per screen, no typing — 4 photos, the dashboard (the AI reads km + fuel),
+   a voice note for the client's complaint (the AI writes it), then «✅ استلمت». */
+const QR_PH = [['🚗', 'صوّر العربية من قدّام'], ['🚙', 'صوّر العربية من ورا'], ['➡️', 'صوّر الجنب اليمين'], ['⬅️', 'صوّر الجنب الشمال'], ['⏲️', 'صوّر التابلوه والعربية دايرة', 'هيبان فيها العداد والبنزين']];
+let QR = null;
+function qrOpen(j){ CCUR = j; QR = { j, st: 0, ph: [], url: [], km: '', fuel: '', comp: '' }; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qrDraw(); }
+function qrDraw(){ const S = $('qrStep'), st = QR.st, N = 8; S.textContent = ''; csay('qrMsg', '');
+  const bar = $('qrBar'); bar.textContent = ''; for (let i = 0; i < N; i++) { const d = el('i'); if (i <= st) d.className = 'on'; bar.append(d); }
+  const back = st ? cbtn('↩ الخطوة اللي فاتت', 'ghost', () => { QR.st = st === 6 && !QR.ph[4] ? 4 : st - 1; qrDraw(); }) : null;
+  if (st <= 4) { const P = QR_PH[st]; S.append(el('div', P[0], 'ico'), el('h2', P[1])); if (P[2]) S.append(el('div', P[2], 'muted'));
+    if (QR.url[st]) { const im = el('img'); im.className = 'pv'; im.src = QR.url[st]; S.append(im); }
+    const lb = el('label', QR.url[st] ? '📷 صوّر تاني' : '📷 صوّر', 'qrbig'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.hidden = true; lb.append(inp);
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; csay('qrMsg', 'بيجهّز الصورة…');
+      shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; if (st < 4) { QR.st++; qrDraw(); } else qrKm(); }); };
+    S.append(lb); if (QR.url[st] && st < 4) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); })); if (QR.url[st] && st === 4) S.append(cbtn('التالي ←', '', () => { QR.st = 5; qrDraw(); }));
+    if (back) S.append(back); return; }
+  if (st === 5) { S.append(el('div', '🔢', 'ico'), el('h2', 'العداد كام؟'), el('div', QR.read ? 'ده اللي قريته من الصورة — بص عليه وصلّحه لو غلط' : 'اكتب الرقم اللي في العداد', 'muted'));
+    const km = el('input'); km.className = 'qrkm'; km.inputMode = 'numeric'; km.value = QR.km || ''; km.placeholder = '000000'; km.oninput = () => QR.km = km.value.replace(/[^\d]/g, ''); S.append(km);
+    S.append(el('b', 'البنزين')); const F = el('div', null, 'qrfuel'); ['فاضي', '1/4', '1/2', '3/4', 'مليان'].forEach(x => { const b = cbtn(x, QR.fuel === x ? '' : 'ghost', () => { QR.fuel = x; qrDraw(); }); F.append(b); }); S.append(F);
+    S.append(cbtn('التالي ←', '', () => { if (!(+QR.km > 0)) return csay('qrMsg', 'اكتب رقم العداد', true); if (!QR.fuel) return csay('qrMsg', 'اختار البنزين', true); QR.st = 6; qrDraw(); }), back); return; }
+  if (st === 6) { S.append(el('div', '🎙', 'ico'), el('h2', 'العميل بيشتكي من إيه؟'), el('div', 'دوس وقول بصوتك اللي العميل قاله — ودوس تاني لما تخلص', 'muted'));
+    const rb = el('button', REC.on ? '⏹ خلصت' : '🎙 دوس واتكلم', 'qrbig' + (REC.on ? ' rec' : '')); rb.type = 'button';
+    rb.onclick = async () => { if (!REC.on) { try { await recStart(qrVoice); qrDraw(); } catch (e) { csay('qrMsg', 'الميكروفون مش شغال — اكتب الشكوى تحت', true); } return; } qrVoice(recStop()); };
+    const ta = el('textarea'); ta.value = QR.comp; ta.placeholder = 'الشكوى بتتكتب هنا لوحدها…'; ta.rows = 4; ta.oninput = () => QR.comp = ta.value;
+    S.append(rb, ta, cbtn('التالي ←', '', () => { if (REC.on) return csay('qrMsg', 'دوس «خلصت» الأول', true); if (!QR.comp.trim()) return csay('qrMsg', 'قول أو اكتب العميل عاوز إيه', true); QR.st = 7; qrDraw(); }), back); return; }
+  // 7 — review and save
+  S.append(el('div', '✅', 'ico'), el('h2', 'راجع واستلم')); const T = el('div', null, 'qrth'); QR.url.forEach(u => { const im = el('img'); im.src = u; T.append(im); }); S.append(T);
+  const L = el('div'); L.style.cssText = 'text-align:right;line-height:1.9'; L.append(el('div', '🔢 العداد: ' + Number(QR.km).toLocaleString('en') + ' كم · ⛽ ' + QR.fuel)); QR.comp.split('\n').filter(Boolean).forEach(x => L.append(el('div', '🗣 ' + x.replace(/^-\s*/, '')))); S.append(L);
+  const sv = cbtn('✅ استلمت العربية', 'qrbig', async () => { sv.disabled = true; csay('qrMsg', 'بيحفظ…');
+    try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Reception', km: QR.km, fuel: QR.fuel, complaint: QR.comp.trim(), findings: '', items: {}, photos: QR.ph.filter(Boolean), quick: 1 });
+      const nm = QR.j.client; QR = null; await cRefresh(CCUR.jobNo, '📥 اتسلمت — ' + nm + ' · برافو 👏'); } catch (e) { sv.disabled = false; csay('qrMsg', clean(e.message), true); } });
+  S.append(sv, back); }
+async function qrVoice(a){ if (!QR) return; qrDraw(); csay('qrMsg', '🎧 بيسمع…');
+  try { const r = await ops('quickRead', { kind: 'voice', audio: a }); QR.comp = [QR.comp, r.text].filter(Boolean).join('\n'); qrDraw(); csay('qrMsg', r.text ? '✓ اتكتبت — راجعها وعدّل لو حاجة غلط' : 'مسمعتش حاجة — جرّب تاني', !r.text); } catch (e) { csay('qrMsg', clean(e.message), true); } }
+async function qrKm(){ QR.st = 5; csay('qrMsg', '🔍 بيقرا العداد…'); try { const r = await ops('quickRead', { kind: 'km', image: QR.ph[4] }); if (r.km) { QR.km = String(r.km); QR.read = 1; } if (r.fuel) QR.fuel = r.fuel; } catch (e) {} qrDraw(); }
+/* voice → WAV 16 kHz mono (works the same on iPhone and Android, and the AI reads it), max 60 s */
+const REC = { on: false };
+async function recStart(onEnd){ const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const src = ac.createMediaStreamSource(st), pr = ac.createScriptProcessor(4096, 1, 1), buf = []; pr.onaudioprocess = e => { if (REC.on) buf.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  src.connect(pr); pr.connect(ac.destination); Object.assign(REC, { on: true, st, ac, src, pr, buf, sr: ac.sampleRate });
+  clearTimeout(REC.tm); REC.tm = setTimeout(() => { if (REC.on) onEnd(recStop()); }, 60000); }
+function recStop(){ REC.on = false; clearTimeout(REC.tm); try { REC.pr.disconnect(); REC.src.disconnect(); REC.st.getTracks().forEach(t => t.stop()); REC.ac.close(); } catch (e) {}
+  const n = REC.buf.reduce((a, b) => a + b.length, 0), all = new Float32Array(n); let o = 0; REC.buf.forEach(b => { all.set(b, o); o += b.length; });
+  const r = REC.sr / 16000, m = Math.floor(n / r), dv = new DataView(new ArrayBuffer(44 + m * 2)), ws = (p, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(p + i, t.charCodeAt(i)); };
+  ws(0, 'RIFF'); dv.setUint32(4, 36 + m * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, m * 2, true);
+  for (let i = 0; i < m; i++) { const v = Math.max(-1, Math.min(1, all[Math.floor(i * r)])); dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+  const u8 = new Uint8Array(dv.buffer); let bin = ''; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return { data: btoa(bin), mime: 'audio/wav' }; }
 /* estimate */
 async function cEstOpen(j){ CCUR = j; $('ceJob').textContent = j.client; $('ceCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   $('ceTitle').textContent = j.status === 'Inspected' ? 'المقايسة' : 'مقايسة إضافية'; ['ceItem','ceCost'].forEach(i => $(i).value = ''); $('ceQty').value = '1'; csay('ceMsg', '');
