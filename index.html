@@ -1357,6 +1357,9 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
       D.list.forEach(m => { const ids = m.ids || [m.id]; const c = el('div', null, 'ibM' + (m.unread ? ' new' : '')); c.append(el('div', m.title, 'ibT'), el('div', m.from + ' · ' + m.at + (m.n > 1 ? ' · اتكررت ' + m.n + ' مرات' : ''), 'muted'));
         if (m.body) c.append(el('div', m.body, 'ibB'));
         if (m.link) c.append(cbtn('افتح', '', () => { if (m.unread) ops('inboxRead', ids).then(badge); go(m.link); }));
+        if (m.reply) { const rp = el('div'); rp.hidden = true; const ta = el('textarea'); ta.rows = 3; ta.placeholder = 'اكتب ردك لـ ' + m.from; ta.style.width = '100%';
+          const sb = cbtn('ابعت الرد', '', async () => { if (!ta.value.trim()) return; sb.disabled = true; try { await ops('inboxReply', { id: m.id, body: ta.value }); rp.textContent = '✓ الرد وصل لـ ' + m.from; setTimeout(() => { badge(); draw(); }, 1500); } catch (e) { sb.disabled = false; ta.placeholder = clean(e.message); } });
+          rp.append(ta, sb); c.append(cbtn('↩️ رد', '', () => { rp.hidden = !rp.hidden; if (!rp.hidden) ta.focus(); }), rp); }
         if (m.unread) c.append(cbtn('✓ مقروء', 'ghost', async () => { await ops('inboxRead', ids); badge(); draw(); }));
         c.append(cbtn('🗑', 'ghost', async () => { await ops('inboxDel', ids); badge(); draw(); }));
         body.append(c); });
