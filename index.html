@@ -901,7 +901,7 @@ const CFORMS = {
 function el(t, txt, cls){ const e = document.createElement(t); if (txt !== undefined && txt !== null) e.textContent = txt; if (cls) e.className = cls; return e; }
 function cbtn(txt, cls, fn){ const b = el('button', txt, 'btn ' + (cls || '')); b.type = 'button'; b.onclick = fn; return b; }
 function csay(id, t, bad){ $(id).textContent = t || ''; $(id).className = 'msg' + (bad ? ' err' : t ? ' ok' : ''); }
-function cView(v){ if (v !== 'cQR' && typeof REC !== 'undefined' && REC.on) recStop(); ['cList','cJob','cChk','cEst','cQR'].forEach(x => $(x).hidden = x !== v); window.scrollTo(0,0); }
+function cView(v){ ['cList','cJob','cChk','cEst','cQR'].forEach(x => $(x).hidden = x !== v); window.scrollTo(0,0); }
 function money(n){ return Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:2}); }
 async function cProbe(){ if (CPROBED) return; CPROBED = true;
   try { const r = await ops('staffHome'); CPHASE = r.phase || 1; CJOBS = r.jobs; $('tCar').hidden = CPHASE === 1; rBadge(r.rev); bgPull(); } catch(e){ CPROBED = false; } }
@@ -1143,51 +1143,25 @@ $('ckSave').onclick = async function(){
 
 /* 📸 «الاستلام في دقيقة» (Ismail 12/12): one thing per screen, no typing — 4 photos, the dashboard (the AI reads km + fuel),
    a voice note for the client's complaint (the AI writes it), then «✅ استلمت». */
-const QR_PH = [['🚗', 'صوّر العربية من قدّام'], ['🚙', 'صوّر العربية من ورا'], ['➡️', 'صوّر الجنب اليمين'], ['⬅️', 'صوّر الجنب الشمال'], ['⏲️', 'صوّر التابلوه والعربية دايرة', 'هيبان فيها العداد والبنزين']];
+const QR_PH = [['🚗', 'صوّر العربية من قدّام'], ['🚙', 'صوّر العربية من ورا'], ['➡️', 'صوّر الجنب اليمين'], ['⬅️', 'صوّر الجنب الشمال']];
 let QR = null;
-function qrOpen(j){ CCUR = j; QR = { j, st: 0, ph: [], url: [], km: '', fuel: '', comp: '' }; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qrDraw(); }
-function qrDraw(){ const S = $('qrStep'), st = QR.st, N = 8; S.textContent = ''; csay('qrMsg', '');
+function qrOpen(j){ CCUR = j; QR = { j, st: 0, ph: [], url: [] }; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qrDraw(); }
+function qrDraw(){ const S = $('qrStep'), st = QR.st, N = 5; S.textContent = ''; csay('qrMsg', '');
   const bar = $('qrBar'); bar.textContent = ''; for (let i = 0; i < N; i++) { const d = el('i'); if (i <= st) d.className = 'on'; bar.append(d); }
-  const back = st ? cbtn('↩ الخطوة اللي فاتت', 'ghost', () => { QR.st = st === 6 && !QR.ph[4] ? 4 : st - 1; qrDraw(); }) : null;
-  if (st <= 4) { const P = QR_PH[st]; S.append(el('div', P[0], 'ico'), el('h2', P[1])); if (P[2]) S.append(el('div', P[2], 'muted'));
+  const back = st ? cbtn('↩ الخطوة اللي فاتت', 'ghost', () => { QR.st = st - 1; qrDraw(); }) : null;
+  if (st < 4) { const P = QR_PH[st]; S.append(el('div', P[0], 'ico'), el('h2', P[1]));
     if (QR.url[st]) { const im = el('img'); im.className = 'pv'; im.src = QR.url[st]; S.append(im); }
     const lb = el('label', QR.url[st] ? '📷 صوّر تاني' : '📷 صوّر', 'qrbig'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.hidden = true; lb.append(inp);
     inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; csay('qrMsg', 'بيجهّز الصورة…');
-      shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; if (st < 4) { QR.st++; qrDraw(); } else qrKm(); }); };
-    S.append(lb); if (QR.url[st] && st < 4) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); })); if (QR.url[st] && st === 4) S.append(cbtn('التالي ←', '', () => { QR.st = 5; qrDraw(); }));
+      shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; QR.st++; qrDraw(); }); };
+    S.append(lb); if (QR.url[st]) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); }));
     if (back) S.append(back); return; }
-  if (st === 5) { S.append(el('div', '🔢', 'ico'), el('h2', 'العداد كام؟'), el('div', QR.read ? 'ده اللي قريته من الصورة — بص عليه وصلّحه لو غلط' : 'اكتب الرقم اللي في العداد', 'muted'));
-    const km = el('input'); km.className = 'qrkm'; km.inputMode = 'numeric'; km.value = QR.km || ''; km.placeholder = '000000'; km.oninput = () => QR.km = km.value.replace(/[^\d]/g, ''); S.append(km);
-    S.append(el('b', 'البنزين')); const F = el('div', null, 'qrfuel'); ['فاضي', '1/4', '1/2', '3/4', 'مليان'].forEach(x => { const b = cbtn(x, QR.fuel === x ? '' : 'ghost', () => { QR.fuel = x; qrDraw(); }); F.append(b); }); S.append(F);
-    S.append(cbtn('التالي ←', '', () => { if (!(+QR.km > 0)) return csay('qrMsg', 'اكتب رقم العداد', true); if (!QR.fuel) return csay('qrMsg', 'اختار البنزين', true); QR.st = 6; qrDraw(); }), back); return; }
-  if (st === 6) { S.append(el('div', '🎙', 'ico'), el('h2', 'العميل بيشتكي من إيه؟'), el('div', 'دوس وقول بصوتك اللي العميل قاله — ودوس تاني لما تخلص', 'muted'));
-    const rb = el('button', REC.on ? '⏹ خلصت' : '🎙 دوس واتكلم', 'qrbig' + (REC.on ? ' rec' : '')); rb.type = 'button';
-    rb.onclick = async () => { if (!REC.on) { try { await recStart(qrVoice); qrDraw(); } catch (e) { csay('qrMsg', 'الميكروفون مش شغال — اكتب الشكوى تحت', true); } return; } qrVoice(recStop()); };
-    const ta = el('textarea'); ta.value = QR.comp; ta.placeholder = 'الشكوى بتتكتب هنا لوحدها…'; ta.rows = 4; ta.oninput = () => QR.comp = ta.value;
-    S.append(rb, ta, cbtn('التالي ←', '', () => { if (REC.on) return csay('qrMsg', 'دوس «خلصت» الأول', true); if (!QR.comp.trim()) return csay('qrMsg', 'قول أو اكتب العميل عاوز إيه', true); QR.st = 7; qrDraw(); }), back); return; }
-  // 7 — review and save
-  S.append(el('div', '✅', 'ico'), el('h2', 'راجع واستلم')); const T = el('div', null, 'qrth'); QR.url.forEach(u => { const im = el('img'); im.src = u; T.append(im); }); S.append(T);
-  const L = el('div'); L.style.cssText = 'text-align:right;line-height:1.9'; L.append(el('div', '🔢 العداد: ' + Number(QR.km).toLocaleString('en') + ' كم · ⛽ ' + QR.fuel)); QR.comp.split('\n').filter(Boolean).forEach(x => L.append(el('div', '🗣 ' + x.replace(/^-\s*/, '')))); S.append(L);
+  // 4 — review and save
+  S.append(el('div', '✅', 'ico'), el('h2', 'راجع واستلم')); const T = el('div', null, 'qrth'); T.style.gridTemplateColumns = 'repeat(2,1fr)'; QR.url.forEach(u => { const im = el('img'); im.src = u; T.append(im); }); S.append(T);
   const sv = cbtn('✅ استلمت العربية', 'qrbig', async () => { sv.disabled = true; csay('qrMsg', 'بيحفظ…');
-    try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Reception', km: QR.km, fuel: QR.fuel, complaint: QR.comp.trim(), findings: '', items: {}, photos: QR.ph.filter(Boolean), quick: 1 });
+    try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Reception', items: {}, photos: QR.ph.filter(Boolean), quick: 1 });
       const nm = QR.j.client; QR = null; await cRefresh(CCUR.jobNo, '📥 اتسلمت — ' + nm + ' · برافو 👏'); } catch (e) { sv.disabled = false; csay('qrMsg', clean(e.message), true); } });
   S.append(sv, back); }
-async function qrVoice(a){ if (!QR) return; qrDraw(); csay('qrMsg', '🎧 بيسمع…');
-  try { const r = await ops('quickRead', { kind: 'voice', audio: a }); QR.comp = [QR.comp, r.text].filter(Boolean).join('\n'); qrDraw(); csay('qrMsg', r.text ? '✓ اتكتبت — راجعها وعدّل لو حاجة غلط' : 'مسمعتش حاجة — جرّب تاني', !r.text); } catch (e) { csay('qrMsg', clean(e.message), true); } }
-async function qrKm(){ QR.st = 5; csay('qrMsg', '🔍 بيقرا العداد…'); try { const r = await ops('quickRead', { kind: 'km', image: QR.ph[4] }); if (r.km) { QR.km = String(r.km); QR.read = 1; } if (r.fuel) QR.fuel = r.fuel; } catch (e) {} qrDraw(); }
-/* voice → WAV 16 kHz mono (works the same on iPhone and Android, and the AI reads it), max 60 s */
-const REC = { on: false };
-async function recStart(onEnd){ const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const ac = new (window.AudioContext || window.webkitAudioContext)();
-  const src = ac.createMediaStreamSource(st), pr = ac.createScriptProcessor(4096, 1, 1), buf = []; pr.onaudioprocess = e => { if (REC.on) buf.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
-  src.connect(pr); pr.connect(ac.destination); Object.assign(REC, { on: true, st, ac, src, pr, buf, sr: ac.sampleRate });
-  clearTimeout(REC.tm); REC.tm = setTimeout(() => { if (REC.on) onEnd(recStop()); }, 60000); }
-function recStop(){ REC.on = false; clearTimeout(REC.tm); try { REC.pr.disconnect(); REC.src.disconnect(); REC.st.getTracks().forEach(t => t.stop()); REC.ac.close(); } catch (e) {}
-  const n = REC.buf.reduce((a, b) => a + b.length, 0), all = new Float32Array(n); let o = 0; REC.buf.forEach(b => { all.set(b, o); o += b.length; });
-  const r = REC.sr / 16000, m = Math.floor(n / r), dv = new DataView(new ArrayBuffer(44 + m * 2)), ws = (p, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(p + i, t.charCodeAt(i)); };
-  ws(0, 'RIFF'); dv.setUint32(4, 36 + m * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, m * 2, true);
-  for (let i = 0; i < m; i++) { const v = Math.max(-1, Math.min(1, all[Math.floor(i * r)])); dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
-  const u8 = new Uint8Array(dv.buffer); let bin = ''; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-  return { data: btoa(bin), mime: 'audio/wav' }; }
 /* estimate */
 async function cEstOpen(j){ CCUR = j; $('ceJob').textContent = j.client; $('ceCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   $('ceTitle').textContent = j.status === 'Inspected' ? 'المقايسة' : 'مقايسة إضافية'; ['ceItem','ceCost'].forEach(i => $(i).value = ''); $('ceQty').value = '1'; csay('ceMsg', '');
