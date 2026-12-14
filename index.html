@@ -540,8 +540,19 @@ async function ops(fn, ...args){
   let r; const t0 = Date.now();
   try { r = await fetch(OPS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({pin: PIN, fn, args, dev: DEVID})}); }
   catch(e){ throw new Error('مفيش اتصال بالإنترنت، جرب تاني'); }
-  const j = await r.json(); if (fn !== 'tick') { PF.push([fn, Date.now() - t0]); if (PF.length > 300) PF.shift(); } if (!j.ok) { if (moved(j)) return ops(fn, ...args); throw new Error(j.error); } return j.data;
+  const j = await r.json(); if (fn !== 'tick') { PF.push([fn, Date.now() - t0]); if (PF.length > 300) PF.shift(); if (fn !== 'uLog' && Date.now() - t0 > 6000) uEv('slow', fn); }
+  if (!j.ok) { if (moved(j)) return ops(fn, ...args); if (fn !== 'uLog') uEv('err', fn + ': ' + j.error); throw new Error(j.error); } return j.data;
 }
+/* 📈 usage (15/12): which tabs and buttons the team uses, and the errors they hit — counted, sent every 30s; nothing typed is recorded */
+var UQ = [];
+function uEv(k, w){ if (!PIN || !w || !window.UQ) return; w = String(w).replace(/\d[\d,.:\/-]*/g, '#').replace(/\s+/g, ' ').trim().slice(0, 120); const o = UQ.find(x => x.k === k && x.w === w); if (o) o.n++; else if (UQ.length < 300) UQ.push({ k, w, n: 1 }); }
+function uFlush(){ if (!UQ.length || !PIN) return; const ev = UQ.splice(0); ops('uLog', { app: 'team', ev }).catch(() => {}); }
+setInterval(uFlush, 30000); document.addEventListener('visibilitychange', () => { if (document.hidden) uFlush(); });
+var U_TAB = { att: 'الحضور', exp: 'المصاريف', car: 'العربيات', rev: 'المراجعة' };
+function uWhere(){ const ov = [...document.querySelectorAll('.overlay,.sheet,[role=dialog]')].find(x => !x.hidden && x.offsetParent !== null); const h = ov && ov.querySelector('h2,h3,b'); return h ? 'نافذة: ' + h.textContent.trim().slice(0, 30) : (U_TAB[TAB] || TAB); }
+document.addEventListener('click', e => { const b = e.target.closest('button,a,[role=button],.chip'); if (!b) return; const t = (b.title || b.textContent || b.id || '').trim(); if (t) uEv('tap', uWhere() + ' › ' + t.slice(0, 50)); }, true);
+window.addEventListener('error', e => uEv('err', 'JS: ' + (e.message || '') + ' @' + uWhere()));
+window.addEventListener('unhandledrejection', e => { const m = String(e.reason && e.reason.message || e.reason || ''); if (!/مفيش اتصال/.test(m)) uEv('err', 'unhandled: ' + m.slice(0, 80)); });
 let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PREC = null, XJC = [], XDEALS = null, DREC = null;
 /* 📋 «المطلوب منك» — what the system expects from this person, with the deadline (late in red) */
 let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_T < 60000) return; DUTY_T = Date.now(); const B = $('dutyBox'); if (!B) return;
@@ -560,7 +571,7 @@ function dutyGo(link){ link = String(link || '');
   if (link === 'tg:link') { const c = $('tgCard'); c.hidden = false; tgShow(); pushShow(); setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); return; }
   if (/^car:/.test(link)) { tab('car'); return; }
   if (/^(job|stl|col|fu|page|sup):/.test(link)) { location.href = 'https://luxury-vms-ops.onrender.com/?page=admin'; } }
-function tab(t){ TAB = t; dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
+function tab(t){ if (TAB !== t) uEv('page', (window.U_TAB || {})[t] || t); TAB = t; dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
 $('tAtt').onclick = () => tab('att'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }
 async function xLoad(){ iLoad();
