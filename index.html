@@ -642,6 +642,8 @@ async function csOpen(ym){ let V = $('csV'); const f = n => Number(n || 0).toLoc
     T.append(row(l.date.slice(8, 10) + '/' + l.date.slice(5, 7), it, l.in ? f(l.in) : '', l.out ? f(l.out) : '', f(l.bal))); });
   if (!r.lines.length) { const tr = document.createElement('tr'), c = cell('مفيش حركة في الشهر ده', 'text-align:center;color:#888'); c.colSpan = narrow ? 4 : 5; tr.append(c); T.append(tr); }
   T.append(row('', cell('الإجمالي'), f(r.in), f(r.out), f(r.close), 1));
+  // 16/12 (Ismail): flipped — the balance is the first column on the right (same as the office statement)
+  [...T.querySelectorAll('tr')].forEach(tr => [...tr.children].reverse().forEach(c => tr.append(c)));
   const tw = el('div'); tw.style.overflowX = 'auto'; tw.append(T); P.append(tw);
   if (r.close < 0) P.append(el('div', 'الرصيد بالسالب = دفعت من جيبك أكتر من العهدة، والشركة مديونة لك بـ ' + f(-r.close) + ' جنيه.', 'muted'));
   P.append(el('div', 'لو الفلوس اللي معاك مش زي الرصيد، دوّر على السطر الغلط هنا وقول لدكتور إبراهيم.', 'muted'));
