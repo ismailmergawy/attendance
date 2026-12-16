@@ -71,6 +71,11 @@ li:last-child{border-bottom:0}
 .btn.ghost{background:none;border:1px solid var(--line);color:var(--fg)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts .btn{margin-top:8px}
   #pushNag button{width:auto;padding:7px 14px;font-size:14px;min-height:0}
+  /* 16/12 (Ismail «ابسط ما يكون»): the content starts right under the tabs — no logo row, no title that repeats the tab, no long hints */
+  #sband .sbrand{display:none!important}
+  #main > .top:first-child, #xList > .top:first-child, #car .top:has(#cReload), #rev > .top:first-child{display:none}
+  #cMsg:empty,#msg:empty,#xListMsg:empty{display:none}
+  #pushNagTxt{display:none} #pushNag{padding:8px 12px!important} #pushNag #pushNagAct{margin-top:4px!important}
 </style>
 </head>
 <body>
@@ -129,7 +134,7 @@ li:last-child{border-bottom:0}
     <div id="xForm" hidden style="display:flex;flex-direction:column;gap:12px">
       <div class="top"><h1>مصروف جديد</h1><button class="link" id="xBack">رجوع</button></div>
       <div class="card"><b id="xJob"></b><div class="muted" id="xCar"></div></div>
-      <div class="card" id="xDone"><b>اللي اتسجل على العربية دي</b><div class="muted" style="font-size:13px">بص هنا الأول علشان ما تسجلش حاجة اتسجلت قبل كده — ولو قطعة رجعت للمورد دوس على البند نفسه</div><ul id="xDoneL"><li class="muted">بيحمّل…</li></ul></div>
+      <div class="card" id="xDone"><b>اللي اتسجل على العربية دي</b><div class="muted" style="font-size:12px">ما تسجلش حاجة متسجلة · قطعة رجعت؟ دوس على البند</div><ul id="xDoneL"><li class="muted">بيحمّل…</li></ul></div>
       <div class="card">
         <label for="xJK" style="margin-top:0">نوع المصروف</label><select id="xJK"></select>
         <div class="muted" id="xJKHint" style="margin-top:6px"></div>
@@ -574,7 +579,7 @@ let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_
   const late = r.list.filter(d => d.late).length, h = el('div'); h.style.cssText = 'display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px'; h.append(el('span', '📋 المطلوب منك (' + r.list.length + ')'), el('span', late ? '🔴 ' + late + ' متأخر' : '✓ في الميعاد')); B.append(h);
   if (r.week && r.week.closed) { const w = r.week; B.append(el('div', 'آخر 7 أيام: قفلت ' + w.closed + ' · ' + w.onPct + '% في الميعاد · متوسط ' + (w.avgH < 1 ? 'أقل من ساعة' : w.avgH + ' ساعة'), 'muted')); }
   r.list.slice(0, 6).forEach(d => { const row = el('div'); row.onclick = () => dutyGo(d.link); row.style.cssText = 'cursor:pointer;padding:6px 0;border-top:1px solid rgba(128,128,128,.2);' + (d.late ? 'color:#C0392B' : ''); row.append(el('div', d.what), el('div', (d.late ? 'متأخر — كان ' : 'قبل ') + d.due.slice(5).replace('-', '/').replace(' 00:00', ''), 'muted')); B.append(row); });
-  B.hidden = false; }
+  B.hidden = TAB !== 'att'; }   // 16/12 (Ismail «ابسط»): on the attendance tab only — the 🔔 carries it everywhere else
 // a duty line opens the place to do it: the expense questions, a car, or the Ops system for office work
 function dutyGo(link){ link = String(link || '');
   if (/^task:/.test(link)) { const id = link.slice(5); (async () => { try { const L = await ops('taskList', { done: true }); const t = (L || []).find(x => x.id === id);
@@ -585,7 +590,7 @@ function dutyGo(link){ link = String(link || '');
   if (link === 'tg:link') { const c = $('tgCard'); c.hidden = false; tgShow(); pushShow(); setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); return; }
   if (/^car:/.test(link)) { tab('car'); return; }
   if (/^(job|stl|col|fu|page|sup):/.test(link)) { location.href = 'https://luxury-vms-ops.onrender.com/?page=admin'; } }
-function tab(t){ if (TAB !== t) uEv('page', (window.U_TAB || {})[t] || t); TAB = t; dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
+function tab(t){ if (TAB !== t) uEv('page', (window.U_TAB || {})[t] || t); TAB = t; { const db = $('dutyBox'); if (db && db.childNodes.length) db.hidden = t !== 'att'; } dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
 $('tAtt').onclick = () => tab('att'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }
 async function xLoad(){ iLoad();
@@ -1457,7 +1462,7 @@ function LOGO(c1,c2,w){ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox=
   const band = el('div'); band.id = 'sband'; band.hidden = true; const br = el('div', null, 'sbrand'); br.innerHTML = LOGO('#C9A961', '#C9A961', 124) + '<small>Team · الفريق</small>'; band.append(br, $('tabs'));
   const wrap = document.querySelector('.wrap'); wrap.prepend(band, bar);
   const rf = el('button', '↻', 'btn ghost'); rf.type = 'button'; rf.title = 'تحديث'; rf.onclick = () => location.reload();
-  ['ibBtn', 'spBtn', 'hcBtn'].forEach(id => { const b = $(id); if (b) { r.append(b); b.classList.add('ghost'); } }); r.append(rf);
+  ['ibBtn', 'spBtn', 'hcBtn'].forEach(id => { const b = $(id); if (b) { r.append(b); b.classList.add('ghost'); } }); if (!('ontouchstart' in window)) r.append(rf);   // 16/12: on the phone refresh = pull down
   const sp = $('spBtn'); if (sp) sp.textContent = '🛠'; const hc = $('hcBtn'); if (hc) { hc.textContent = '💬'; hc.title = 'اسأل'; } if (sp) sp.title = 'مشكلة / طلب تعديل';
   const sync = () => { const on = $('login').hidden && !$('tabs').hidden; bar.hidden = !on; band.hidden = !on; try { const n = document.querySelector('#who,#meName,.me'); who.textContent = ($('who') && $('who').textContent) || 'Luxury VMS'; } catch (e) { who.textContent = 'Luxury VMS'; } };
   new MutationObserver(sync).observe($('who'), { childList: true, characterData: true, subtree: true }); new MutationObserver(sync).observe($('login'), { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(sync).observe($('tabs'), { attributes: true, attributeFilter: ['hidden'] }); sync();
