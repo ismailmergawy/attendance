@@ -846,15 +846,22 @@ document.querySelectorAll('#xPay button').forEach(b => b.onclick = () => { XPAY 
   document.querySelectorAll('#xPay button').forEach(x => x.className = x === b ? 'on' : ''); $('xPayHint').textContent = XPH[b.dataset.f] || '';
   $('xFeeBox').hidden = !(b.dataset.v === 'Cash' && (b.dataset.f === 'Custody' || b.dataset.f === 'Employee')); if ($('xFeeBox').hidden) $('xFee').value = ''; });
 // receipt photo: shrunk on the phone (max 1400px JPEG) so it uploads quickly
-$('xPhoto').onchange = function(){ const f = this.files && this.files[0]; XREC = null; $('xPrev').hidden = true; if (!f) return;
+var XTILES = null;
+$('xPhoto').onchange = function(){ const f = this.files && this.files[0]; XREC = null; XTILES = null; $('xPrev').hidden = true; if (!f) return;
   const img = new Image(), url = URL.createObjectURL(f);
   img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const d = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(url); XREC = {data: d.split(',')[1], mime: 'image/jpeg'}; $('xPrev').src = d; $('xPrev').hidden = false; xScan(); };   // the receipt is read and its lines written in again (Ismail 9/12; it was off since 6/12) — the employee checks them before saving
+    const d = c.toDataURL('image/jpeg', 0.72); XREC = {data: d.split(',')[1], mime: 'image/jpeg'};
+    // 16/12: a long receipt (a dealer invoice, a screenshot of a PDF) is read in pieces top → bottom, each sharp enough to read
+    if (img.height > img.width * 1.6) { const W = Math.min(1400, img.width), s0 = W / img.width, tileH = Math.round(img.width * 1.25), step = Math.round(tileH * 0.88), T = [];
+      for (let y = 0; y < img.height && T.length < 6; y += step) { const h = Math.min(tileH, img.height - y); if (h < img.width * 0.15 && T.length) break; const cc = document.createElement('canvas'); cc.width = W; cc.height = Math.round(h * s0);
+        cc.getContext('2d').drawImage(img, 0, y, img.width, h, 0, 0, cc.width, cc.height); T.push({ data: cc.toDataURL('image/jpeg', 0.82).split(',')[1], mime: 'image/jpeg' }); }
+      if (T.length > 1) XTILES = T; }
+    URL.revokeObjectURL(url); $('xPrev').src = d; $('xPrev').hidden = false; xScan(); };   // the receipt is read and its lines written in again (Ismail 9/12; it was off since 6/12) — the employee checks them before saving
   img.onerror = () => { $('xMsg').className = 'msg err'; $('xMsg').textContent = 'الصورة مفتحتش، جرّب تاني'; }; img.src = url; };
 /* 🤖 the receipt is read and its lines written in — the employee checks them against the paper and saves */
 async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s = $('xScan'); s.className = 'msg'; s.textContent = '🔍 بيقرا الإيصال…';
-  let R; try { R = await ops('receiptScan', {image: XREC}); } catch(e) { s.className = 'msg err'; s.textContent = clean(e.message); return; }
+  let R; try { R = await ops('receiptScan', {image: XTILES ? Object.assign({}, XREC, { tiles: XTILES }) : XREC}); } catch(e) { s.className = 'msg err'; s.textContent = clean(e.message); return; }
   if (!R.lines || !R.lines.length) { s.className = 'msg err'; s.textContent = 'مقدرتش أقرا بنود — اكتبها بإيدك'; return; }
   $('xMore').textContent = ''; delete $('xItem').dataset.estId; delete $('xItem').dataset.hide;
   R.lines.forEach((l, i) => { let it, qt, co, ca, row;
@@ -864,7 +871,7 @@ async function xScan(){ if (!XREC || $('xJK').value !== 'parts') return; const s
     it.dispatchEvent(new Event('input')); ca.dispatchEvent(new Event('change')); });
   if (R.discount) { $('xDiscBox').hidden = false; $('xDisc').value = R.discount; } $('xPaid').value = R.paid || '';
   if (R.supplierMatch && [...$('xSup').options].some(o => o.value === R.supplierMatch)) { $('xSup').value = R.supplierMatch; $('xNew').hidden = true; }
-  XSCAN = 1; xTot(); xEstMark();
+  XSCAN = 1; xTot(); xEstMark(); if (R.note) { s.className = 'msg'; s.textContent = R.note; }
   s.className = 'msg ok'; s.textContent = '✓ اتقرا ' + R.lines.length + ' بند' + (R.discount ? ' وخصم ' + money0(R.discount) : '') + ' — المدفوع ' + money0(R.paid) + '. راجعهم على الإيصال' + (R.supplierMatch ? '' : (R.supplier ? '، واختار المورد (مكتوب «' + R.supplier + '»)' : '، واختار المورد')) + (R.balanced ? '' : ' ⚠️ الأرقام مش راكبة على بعض — راجع كويس'); }
 $('xItem').addEventListener('input', () => { clearTimeout(xItem._d); xItem._d = setTimeout(() => { const d = xDupOf($('xItem').value), w = $('xDupW') || (() => { const x = document.createElement('div'); x.id = 'xDupW'; x.className = 'msg err'; $('xItem').after(x); return x; })();
   w.textContent = d.length ? '⚠️ اتسجل قبل كده على العربية دي:\n' + xDupLine(d) + '\nلو ده مصروف جديد فعلاً كمّل عادي.' : ''; w.style.whiteSpace = 'pre-line'; }, 400); });
