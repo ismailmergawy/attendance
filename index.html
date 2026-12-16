@@ -548,6 +548,20 @@ var UQ = [];
 function uEv(k, w){ if (!PIN || !w || !window.UQ) return; w = String(w).replace(/\d[\d,.:\/-]*/g, '#').replace(/\s+/g, ' ').trim().slice(0, 120); const o = UQ.find(x => x.k === k && x.w === w); if (o) o.n++; else if (UQ.length < 300) UQ.push({ k, w, n: 1 }); }
 function uFlush(){ if (!UQ.length || !PIN) return; const ev = UQ.splice(0); ops('uLog', { app: 'team', ev }).catch(() => {}); }
 setInterval(uFlush, 30000); document.addEventListener('visibilitychange', () => { if (document.hidden) uFlush(); });
+function PTR_OK(t){ if (!PIN || document.getElementById('main').hidden) return false; if (TAB === 'exp' && !$('xForm').hidden) return false;
+  if ([...document.querySelectorAll('.overlay,.sheet,[role=dialog]')].some(x => !x.hidden && x.offsetParent !== null)) return false; return !(t && t.closest && t.closest('input,textarea,select')); }
+async function PTR_DO(){ if (TAB === 'att') await load(); else tab(TAB); await new Promise(r => setTimeout(r, 700)); }
+/* 16/12 (Ismail): pull down at the top of the page to refresh — like any phone app */
+(function(){ var y0=null, d=0, ind=null;
+  function mk(){ if(ind) return ind; ind=document.createElement('div'); ind.id='ptr'; ind.style.cssText='position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top,0px));z-index:60;transform:translate(-50%,-80px);transition:transform .15s;background:#15171A;color:#F6F3EC;border-radius:999px;padding:7px 14px;font:600 13px/1.2 inherit;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none;white-space:nowrap'; document.body.append(ind); return ind; }
+  function hide(){ if(ind){ ind.style.transition='transform .2s'; ind.style.transform='translate(-50%,-80px)'; } }
+  document.addEventListener('touchstart',function(e){ y0=null; if(window.scrollY>2||e.touches.length!==1||!PTR_OK(e.target)) return; y0=e.touches[0].clientY; d=0; },{passive:true});
+  document.addEventListener('touchmove',function(e){ if(y0==null) return; d=e.touches[0].clientY-y0; if(d<=0||window.scrollY>2){ if(d<=0) hide(); return; }
+    var i=mk(); i.style.transition='none'; i.style.transform='translate(-50%,'+(Math.min(d*0.45,64)-70)+'px)'; i.textContent=d>110?'↻  سيب للتحديث':'↓  اسحب للتحديث'; },{passive:true});
+  document.addEventListener('touchend',function(){ if(y0==null) return; var go=d>110; y0=null;
+    if(!go){ hide(); return; } var i=mk(); i.style.transition='transform .15s'; i.style.transform='translate(-50%,0)'; i.textContent='⏳  بيحدّث…';
+    Promise.resolve().then(PTR_DO).catch(function(){}).then(function(){ setTimeout(hide,500); }); },{passive:true});
+})();
 var U_TAB = { att: 'الحضور', exp: 'المصاريف', car: 'العربيات', rev: 'المراجعة' };
 function uWhere(){ const ov = [...document.querySelectorAll('.overlay,.sheet,[role=dialog]')].find(x => !x.hidden && x.offsetParent !== null); const h = ov && ov.querySelector('h2,h3,b'); return h ? 'نافذة: ' + h.textContent.trim().slice(0, 30) : (U_TAB[TAB] || TAB); }
 document.addEventListener('click', e => { const b = e.target.closest('button,a,[role=button],.chip'); if (!b) return; const t = (b.title || b.textContent || b.id || '').trim(); if (t) uEv('tap', uWhere() + ' › ' + t.slice(0, 50)); }, true);
