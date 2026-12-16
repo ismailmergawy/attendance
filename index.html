@@ -201,7 +201,7 @@ li:last-child{border-bottom:0}
       <div class="msg" id="ckMsg"></div>
     </div>
     <div id="cQR" hidden style="display:flex;flex-direction:column;gap:12px">
-      <div class="top"><h1>📸 استلام العربية</h1><button class="link cBack">رجوع</button></div>
+      <div class="top"><h1 id="qrTitle">📸 استلام العربية</h1><button class="link cBack">رجوع</button></div>
       <div class="card"><b id="qrJob"></b><div class="muted" id="qrCar"></div><div class="qrbar" id="qrBar"></div></div>
       <div class="card qrstep" id="qrStep"></div>
       <div class="msg" id="qrMsg"></div>
@@ -953,16 +953,14 @@ function cNext(j){
     if (j.pend && !j.draft) return ['⏳ المقايسة عند إسماعيل — أول ما يعتمدها البنود هتظهرلك في «+ مصروف»'];
     if (!j.items.length && !j.draft && !k.Delivery) return ['📝 اكتب المقايسة', () => cEstOpen(j)];
     if (j.draft) return ['📝 كمّل المقايسة (' + j.draft + ') وابعتها', () => cEstOpen(j)];
-    if (!k.Delivery) return ['🏁 تسليم العربية للعميل', () => cCheck(j, 'Delivery')];
+    if (!k.Delivery) return ['🏁 سلّمت العربية للعميل', () => qdOpen(j)];
     return ['✓ اتسلمت — ' + k.Delivery]; }
   if (j.status === 'Request') return ['📸 استلم العربية — دقيقة واحدة', () => qrOpen(j)];
   if (j.status === 'Received') return j.type === 'Quick' ? ['مستني الفاتورة من المكتب'] : ['فحص العربية', () => cCheck(j, 'Inspection')];
   if (j.status === 'Inspected') return [j.draft ? 'كمّل المقايسة (' + j.draft + ')' : 'اكتب المقايسة', () => cEstOpen(j)];
   if (j.status === 'Estimate') return ['المقايسة عند إسماعيل / مستنية موافقة العميل'];
   if (j.status === 'ClientApproved') return ['العميل وافق — ابدأ الشغل', async () => { try { await ops('startWork', j.jobNo); await cRefresh(j.jobNo, 'بدأ الشغل — ' + j.client); } catch(e){ csay('cjMsg', clean(e.message), true); } }];
-  if (j.status === 'Working') return ['خلص الإصلاح ← فحص بعد الإصلاح', () => cCheck(j, 'QC')];
-  if (j.status === 'QC') return ['مستني الفاتورة من المكتب'];
-  if (j.status === 'Invoice') return j.inv === 'Approved' ? ['تسليم العربية', () => cCheck(j, 'Delivery')] : ['الفاتورة بتتعمل — استنى قبل التسليم'];
+  if (['Working', 'QC', 'Invoice'].indexOf(j.status) >= 0) return (j.checks || {}).Delivery ? ['✓ اتسلمت — ' + j.checks.Delivery + ' · الفاتورة عند المكتب'] : ['🏁 سلّمت العربية للعميل', () => qdOpen(j)];
   return [''];
 }
 function fmtDT(d){ if (!d) return ''; d = String(d).replace('T', ' '); const t = new Date(d.replace(' ', 'T')); if (isNaN(t)) return d;
@@ -1184,8 +1182,8 @@ const QR_CK = [['⚙️', 'تحت الكبوت', ['مستوى زيت الموت�
   ['🪟', 'جوه العربية', ['الزجاج بيطلع وينزل (الـ 4 أبواب)', 'المرايات', 'فتحة السقف', 'كل الزراير جوه العربية']]];
 const QR_NA = { 'فتحة السقف': 1 };
 let QR = null;
-function qrOpen(j){ CCUR = j; QR = { j, st: 0, ph: [], url: [], it: {} }; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qrDraw(); }
-function qrDraw(){ const S = $('qrStep'), st = QR.st, NP = QR_PH.length, N = NP + QR_CK.length + 1; S.textContent = ''; csay('qrMsg', '');
+function qrOpen(j){ CCUR = j; QR = { j, st: 0, ph: [], url: [], it: {}, km: '' }; $('qrTitle').textContent = '📸 استلام العربية'; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qrDraw(); }
+function qrDraw(){ if (QR.dl) return qdDraw(); const S = $('qrStep'), st = QR.st, NP = QR_PH.length, N = NP + 1 + QR_CK.length + 1; S.textContent = ''; csay('qrMsg', '');
   const bar = $('qrBar'); bar.textContent = ''; for (let i = 0; i < N; i++) { const d = el('i'); if (i <= st) d.className = 'on'; bar.append(d); }
   const back = st ? cbtn('↩ الخطوة اللي فاتت', 'ghost', () => { QR.st = st - 1; qrDraw(); }) : null;
   if (st < NP) { const P = QR_PH[st]; S.append(el('div', P[0], 'ico'), el('h2', P[1]));
@@ -1195,7 +1193,9 @@ function qrDraw(){ const S = $('qrStep'), st = QR.st, NP = QR_PH.length, N = NP 
       shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; QR.st++; qrDraw(); }); };
     S.append(lb); if (QR.url[st]) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); }));
     if (back) S.append(back); return; }
-  if (st < NP + QR_CK.length) { const C = QR_CK[st - NP]; S.append(el('div', C[0], 'ico'), el('h2', C[1]));
+  if (st === NP) { S.append(el('div', '🔢', 'ico'), el('h2', 'عداد الكيلومترات'));
+    kmBox(S, QR, () => { QR.st++; qrDraw(); }); if (back) S.append(back); return; }
+  if (st < NP + 1 + QR_CK.length) { const C = QR_CK[st - NP - 1]; S.append(el('div', C[0], 'ico'), el('h2', C[1]));
     C[2].forEach(k => { const v = QR.it[k] || {}, row = el('div', null, 'qrck'); row.append(el('b', k));
       const bb = el('div', null, 'qrckb'); const mk = (t, sv, cls) => { const b = cbtn(t, v.s === sv ? cls : 'ghost', () => { QR.it[k] = Object.assign({}, QR.it[k], { s: sv }); if (sv !== 'issue') delete QR.it[k].n; qrDraw(); }); return b; };
       bb.append(mk('✅ تمام', 'ok', 'ok'), mk('🔧 محتاج إصلاح', 'issue', 'bad')); if (QR_NA[k]) bb.append(mk('مش موجودة', 'na', ''));
@@ -1209,12 +1209,38 @@ function qrDraw(){ const S = $('qrStep'), st = QR.st, NP = QR_PH.length, N = NP 
   S.append(el('div', '✅', 'ico'), el('h2', 'راجع واستلم')); const T = el('div', null, 'qrth'); QR.url.forEach(u => { const im = el('img'); im.src = u; T.append(im); }); S.append(T);
   const bad = Object.keys(QR.it).filter(k => QR.it[k].s === 'issue'), L = el('div'); L.style.cssText = 'text-align:right;line-height:1.9';
   if (bad.length) bad.forEach(k => L.append(el('div', '🔧 ' + k + (QR.it[k].n ? ' — ' + QR.it[k].n : '')))); else L.append(el('div', '✅ كله تمام'));
-  S.append(L);
+  S.append(el('div', '🔢 العداد: ' + Number(QR.km).toLocaleString('en-US') + ' كم'), L);
   const sv = cbtn('✅ استلمت العربية', 'qrbig', async () => { sv.disabled = true; csay('qrMsg', 'بيحفظ…');
     const items = {}; Object.keys(QR.it).forEach(k => { const v = QR.it[k]; if (v.s !== 'na') items[k] = v.n ? { s: v.s, n: v.n.trim() } : { s: v.s }; });
-    try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Reception', items, photos: QR.ph.filter(Boolean), quick: 1 });
+    try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Reception', items, photos: QR.ph.filter(Boolean), quick: 1, km: QR.km, fuel: QR.fuel || '' });
       const nm = QR.j.client; QR = null; await cRefresh(CCUR.jobNo, '📥 اتسلمت — ' + nm + ' · برافو 👏'); } catch (e) { sv.disabled = false; csay('qrMsg', clean(e.message), true); } });
   S.append(sv, back); }
+function kmBox(S, O, next, min){ const inp = el('input'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.placeholder = 'اكتب العداد — مثلاً 52300'; inp.value = O.km || ''; inp.style.cssText = 'font-size:22px;text-align:center';
+  inp.oninput = () => O.km = inp.value.replace(/[^0-9]/g, '');
+  const lb = el('label', '📷 صوّر التابلوه والسيستم يقرا الرقم', 'btn ghost'), f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.setAttribute('capture', 'environment'); f.hidden = true; lb.append(f);
+  f.onchange = () => { const x = f.files && f.files[0]; if (!x) return; csay('qrMsg', '⏳ بيقرا العداد…');
+    shrink(x, async (d) => { try { const r = await ops('quickRead', { kind: 'km', image: d }); if (r && r.km) { O.km = String(r.km); inp.value = O.km; if (r.fuel) O.fuel = r.fuel; csay('qrMsg', '✓ اتقرا: ' + Number(r.km).toLocaleString('en-US') + ' كم — راجعه'); } else csay('qrMsg', 'مقدرتش أقرا الرقم — اكتبه بإيدك', true); } catch (e) { csay('qrMsg', clean(e.message), true); } }); };
+  S.append(inp, lb, cbtn('التالي ←', '', () => { const v = Number(O.km || 0); if (!(v > 0)) return csay('qrMsg', 'اكتب العداد الأول', true); if (min && v < min) return csay('qrMsg', 'العداد (' + v + ') أقل من عداد الاستلام (' + min + ') — راجعه', true); next(); })); }
+/* 🏁 delivery (16/12, Ismail): the man who hands the car over — 1) anything not recorded? 2) the km + to whom → done; the invoice comes after */
+function qdOpen(j){ CCUR = j; QR = { j, dl: 1, st: 0, km: '', ex: null }; $('qrTitle').textContent = '🏁 تسليم العربية'; $('qrJob').textContent = j.client; $('qrCar').textContent = j.car + (j.plate ? ' · ' + j.plate : ''); cView('cQR'); qdDraw();
+  ops('jobExps', j.jobNo).then(r => { if (QR && QR.dl) { QR.ex = r; if (QR.st === 0) qdDraw(); } }).catch(() => { if (QR) { QR.ex = []; qdDraw(); } }); }
+function qdDraw(){ const S = $('qrStep'), st = QR.st; S.textContent = ''; csay('qrMsg', '');
+  const bar = $('qrBar'); bar.textContent = ''; for (let i = 0; i < 2; i++) { const d = el('i'); if (i <= st) d.className = 'on'; bar.append(d); }
+  if (st === 0) { S.append(el('div', '🧾', 'ico'), el('h2', 'قبل ما تسلّم: فيه أي مصاريف على العربية دي لسه ما سجّلتهاش؟'));
+    const L = el('div'); L.style.cssText = 'text-align:right;line-height:1.8;max-height:240px;overflow:auto;margin:6px 0';
+    if (!QR.ex) L.append(el('div', 'بيحمّل اللي اتسجل…', 'muted'));
+    else if (!QR.ex.length) L.append(el('div', 'لسه مفيش ولا مصروف متسجل على العربية دي', 'muted'));
+    else { L.append(el('div', 'اللي متسجل لحد دلوقتي (' + QR.ex.length + '):', 'muted small')); QR.ex.forEach(x => L.append(el('div', '• ' + x.item + (x.qty > 1 ? ' × ' + x.qty : '') + ' — ' + Number(x.cost).toLocaleString('en-US') + (x.supplier ? ' · ' + x.supplier : '')))); }
+    S.append(L, cbtn('🧾 أيوه — عندي مصاريف أسجلها', 'gold', () => { const j = QR.j; QR = null; tab('exp'); let n = 0; const t = setInterval(() => { const x = XJOBS.find(y => y.jobNo === j.jobNo); if (x || ++n > 25) { clearInterval(t); if (x) xOpen(x); } }, 200); }),
+      cbtn('✓ لأ — كله متسجل', 'qrbig', () => { QR.noMore = 1; QR.st = 1; qdDraw(); }));
+    return; }
+  S.append(el('div', '🔢', 'ico'), el('h2', 'عداد التسليم'));
+  const rb = el('input'); rb.placeholder = 'اتسلمت لمين؟ (العميل نفسه / السواق / …)'; rb.value = QR.rb || ''; rb.oninput = () => QR.rb = rb.value;
+  kmBox(S, QR, async () => { if (!String(QR.rb || '').trim()) return csay('qrMsg', 'اكتب العربية اتسلمت لمين', true);
+      csay('qrMsg', 'بيحفظ…'); try { await ops('saveCheck', { jobNo: QR.j.jobNo, stage: 'Delivery', items: {}, km: QR.km, fuel: QR.fuel || '', receivedBy: QR.rb.trim(), noMore: QR.noMore ? 1 : 0 });
+        const nm = QR.j.client; QR = null; await cRefresh(CCUR.jobNo, '🏁 اتسلمت — ' + nm + ' · برافو 👏'); } catch (e) { csay('qrMsg', clean(e.message), true); } }, Number(QR.j.kmIn || 0) || 0);
+  const nb = S.lastChild; nb.textContent = '🏁 سلّمت العربية'; nb.className = 'btn qrbig'; S.insertBefore(rb, nb);
+  S.append(cbtn('↩ الخطوة اللي فاتت', 'ghost', () => { QR.st = 0; qdDraw(); })); }
 /* estimate */
 async function cEstOpen(j){ CCUR = j; $('ceJob').textContent = j.client; $('ceCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   $('ceTitle').textContent = j.status === 'Inspected' ? 'المقايسة' : 'مقايسة إضافية'; ['ceItem','ceCost'].forEach(i => $(i).value = ''); $('ceQty').value = '1'; csay('ceMsg', '');
