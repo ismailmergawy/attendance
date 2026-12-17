@@ -94,7 +94,9 @@ li:last-child{border-bottom:0}
 
   <!-- Main -->
   <div class="tabs" id="tabs" hidden><button id="tAtt" class="on">⏱ الحضور</button><button id="tCar" hidden>🚗 العربيات</button><button id="tExp">💸 المصاريف</button><button id="tRev" hidden>🧾 مراجعة <span id="nRev"></span></button></div>
+  <div id="cmBox" class="card" hidden style="margin:0 0 12px;border-inline-start:4px solid #2E7A45"></div>
   <div id="dutyBox" class="card" hidden style="margin:0 0 12px;border-inline-start:4px solid #B08D4A"></div>
+  <div id="cmSheet" hidden style="position:fixed;inset:0;z-index:80;background:rgba(17,20,24,.45)"><div id="cmPanel" class="card" style="position:absolute;inset:auto 0 0 0;max-height:90vh;overflow:auto;margin:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))"></div></div>
 
   <!-- Expenses (go to the Operations system) -->
   <section id="exp" hidden style="display:flex;flex-direction:column;gap:14px">
@@ -595,7 +597,7 @@ $('tAtt').onclick = () => tab('att'); $('tExp').onclick = () => tab('exp'); $('t
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }
 async function xLoad(){ iLoad();
   xView('list'); $('xListMsg').className = 'msg'; if (!XJOBS.length) $('xListMsg').textContent = 'بيحمّل…';
-  try { const r = await ops('staffHome'); XJOBS = r.jobs; XSUPS = r.suppliers; XPETTY = r.petty || []; XJC = r.jobCost || []; XDEALS = r.deals || null; $('xListMsg').textContent = ''; xJobs(); xMine(r.money); pFill(); dFill(); }
+  try { const r = await ops('staffHome'); cmDraw(r.cm); XJOBS = r.jobs; XSUPS = r.suppliers; XPETTY = r.petty || []; XJC = r.jobCost || []; XDEALS = r.deals || null; $('xListMsg').textContent = ''; xJobs(); xMine(r.money); pFill(); dFill(); }
   catch(e){ $('xListMsg').className = 'msg err'; $('xListMsg').textContent = clean(e.message); }
 }
 function xJobs(){
@@ -952,13 +954,13 @@ function csay(id, t, bad){ $(id).textContent = t || ''; $(id).className = 'msg' 
 function cView(v){ ['cList','cJob','cChk','cEst','cQR'].forEach(x => $(x).hidden = x !== v); window.scrollTo(0,0); }
 function money(n){ return Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:2}); }
 async function cProbe(){ if (CPROBED) return; CPROBED = true;
-  try { const r = await ops('staffHome'); CPHASE = r.phase || 1; CJOBS = r.jobs; $('tCar').hidden = CPHASE === 1; rBadge(r.rev); bgPull(); } catch(e){ CPROBED = false; } }
+  try { const r = await ops('staffHome'); cmDraw(r.cm); CPHASE = r.phase || 1; CJOBS = r.jobs; $('tCar').hidden = CPHASE === 1; rBadge(r.rev); bgPull(); } catch(e){ CPROBED = false; } }
 // the alert clock: every open page nudges the server every few minutes (the server does each hour's work once)
 let TKT = 0; function tickNow(){ if (!PIN || document.hidden || Date.now() - TKT < 300000) return; TKT = Date.now(); const pf = PF; PF = []; ops('tick', {perf: pf}).catch(() => {}); }
 setInterval(tickNow, 60000); document.addEventListener('visibilitychange', tickNow);
 let BGP = 0; function bgPull(){ if (Date.now() - BGP < 180000) return; BGP = Date.now(); ops('bgPull').then(r => { if (r && r.added && TAB === 'car') cLoad(); }).catch(() => {}); }
 async function cLoad(){ bgPull(); cView('cList'); if (!CJOBS.length) csay('cMsg', 'بيحمّل…');
-  try { const r = await ops('staffHome'); CJOBS = r.jobs; CPHASE = r.phase || 1; csay('cMsg', ''); cRender(); return r; } catch(e){ csay('cMsg', clean(e.message), true); } }
+  try { const r = await ops('staffHome'); cmDraw(r.cm); CJOBS = r.jobs; CPHASE = r.phase || 1; csay('cMsg', ''); cRender(); return r; } catch(e){ csay('cMsg', clean(e.message), true); } }
 $('cReload').onclick = () => cLoad();
 function cNext(j){
   // 📸 a car Ismail opened straight to the work stage still gets its reception (new cars from 12/12)
@@ -1585,6 +1587,56 @@ async function mvDraw(no){ const B = $('cjMove'); MV.no = no; B.hidden = false; 
   window.locCheck = check; setTimeout(() => check(true), 3000); setInterval(() => check(true), 90000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(true); });
 })();
+
+/* 17/12 (Ismail): money from my custody — to a colleague, back to Ibrahim, or to a supplier (Ismail OKs supplier payments first).
+   Nothing counts until the other side confirms: the colleague / Ibrahim taps «✓ استلمت»; the supplier: Ismail OKs → I pay → «دفعت». */
+let CM = null;
+function cmRow(txt, sub, btns){ const r = el('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line,#DCDFE5)';
+  const t = el('div'); t.append(el('b', txt)); if (sub) t.append(el('div', sub, 'muted small')); const b = el('div'); b.style.cssText = 'display:flex;gap:6px'; (btns || []).forEach(x => { x.style.width = 'auto'; x.style.padding = '8px 12px'; b.append(x); }); r.append(t, b); return r; }
+async function cmDo(p, msg){ try { const r = await p; cmDraw(r); if (r && r.said) alertLite(r.said); return r; } catch(e){ alertLite(clean(e.message), true); } }
+function alertLite(t, bad){ const B = $('cmBox'); let m = $('cmMsg'); if (!m) { m = el('div', '', 'msg'); m.id = 'cmMsg'; } m.className = 'msg' + (bad ? ' err' : ''); m.textContent = t;
+  const P = $('cmPanel'); if (!$('cmSheet').hidden && P) P.prepend(m); else if (B) { B.hidden = false; B.prepend(m); } setTimeout(() => { if (m.parentNode) m.remove(); if (B && !B.querySelector('div > b')) B.hidden = true; }, 6000); }
+function cmDraw(m){ if (m) CM = m; const B = $('cmBox'); if (!B || !CM) return; B.textContent = ''; const c = CM, f = money;
+  (c.inn || []).forEach(x => B.append(cmRow('💵 ' + x.from + ' بيقول إنه اداك ' + f(x.amount) + ' ج', 'من عهدته · ' + x.at.slice(5).replace('-', '/') + (x.note ? ' · ' + x.note.replace(/https?:\/\/\S+/g, '📷') : '') + ' — ما بيتحسبوش غير لما تأكد',
+    [cbtn('✓ استلمت', 'gold', () => cmDo(ops('cusMoveAnswer', x.id, true))), cbtn('✕ ما استلمتش', 'ghost', () => cmDo(ops('cusMoveAnswer', x.id, false)))])));
+  (c.sup || []).forEach(x => { if (x.status === 'Approved') B.append(cmRow('✅ إسماعيل وافق — ادفع لـ ' + x.supplier + ' ' + f(x.amount) + ' ج', 'من عهدتك · بعد ما تدفع دوس «دفعت» وصوّر الإيصال لو فيه', [cbtn('💰 دفعت', 'gold', () => cmPaid(x))]));
+    else if (x.status === 'Pending') B.append(cmRow('⏳ مستني إسماعيل يوافق', 'تدفع لـ ' + x.supplier + ' ' + f(x.amount) + ' ج من عهدتك'));
+    else if (x.status === 'Rejected') B.append(cmRow('✕ إسماعيل رفض تدفع لـ ' + x.supplier + ' ' + f(x.amount), x.decNote || '')); });
+  (c.out || []).forEach(x => B.append(cmRow('⏳ مستني ' + (x.kind === 'Back' ? 'دكتور إبراهيم' : x.to) + ' يأكد إنه استلم ' + f(x.amount) + ' ج', x.at.slice(5).replace('-', '/'), [cbtn('إلغاء', 'ghost', () => cmDo(ops('cusMoveCancel', x.id)))])));
+  if (B.childNodes.length) { const h = el('div', '💸 فلوس العهدة', 'muted small'); h.style.fontWeight = '700'; B.prepend(h); }
+  B.hidden = !B.childNodes.length;
+  const v = $('xTopBalV'); if (v && typeof c.bal === 'number') v.textContent = money(c.bal);
+  cmBtn(); }
+// 💸 in the top bar (next to 🔔), for whoever holds custody — reachable from any tab
+function cmBtn(){ let b = $('cmGo'); const R = document.querySelector('#appbar .r'); if (!R) return;
+  if (!b) { b = cbtn('💸', 'ghost', () => cmOpen()); b.id = 'cmGo'; b.title = 'فلوس من عهدتي'; const ib = $('ibBtn'); if (ib && ib.parentNode === R) R.insertBefore(b, ib); else R.prepend(b); }
+  if (CM && CM.bal > 0.5) b.style.removeProperty('display'); else b.style.setProperty('display', 'none', 'important'); }
+function cmClose(){ $('cmSheet').hidden = true; }
+function cmOpen(step){ const S = $('cmSheet'), P = $('cmPanel'); S.hidden = false; S.onclick = e => { if (e.target === S) cmClose(); }; P.textContent = ''; const c = CM || {}, f = money;
+  const head = el('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px'; head.append(el('h2', '💸 فلوس من عهدتك'), cbtn('✕', 'ghost', cmClose)); head.lastChild.style.cssText = 'width:auto;padding:6px 12px;min-height:0';
+  P.append(head, el('div', 'معاك دلوقتي: ' + f(c.bal || 0) + ' ج', 'muted'));
+  if (!step) { const go = (t, d, k) => { const b = cbtn('', 'ghost', () => cmOpen(k)); b.style.cssText = 'display:block;text-align:start;margin-top:10px;padding:14px'; b.append(el('b', t), el('div', d, 'muted small')); P.append(b); };
+    go('👤 اديت فلوس لحد من الشباب', 'بتتنقل من عهدتك لعهدته لما يدوس «استلمت»', 'Pass');
+    go('↩ رجّعت فلوس لدكتور إبراهيم', 'بتدخل خزنته لما يأكد إنه استلم', 'Back');
+    go('🏪 عاوز أدفع لمورد من عهدتي', 'لازم إسماعيل يوافق الأول — بعدها تدفع وتدوس «دفعت»', 'Sup'); return; }
+  const fld = (lbl, node) => { const w = el('label', lbl); w.style.cssText = 'display:block;margin-top:12px;font-weight:600'; node.style.cssText = 'display:block;width:100%;margin-top:6px'; w.append(node); P.append(w); return node; };
+  let who = null, sup = null;
+  if (step === 'Pass') { who = el('select'); who.append(new Option('اختار مين', '')); (c.people || []).forEach(n => who.append(new Option(n, n))); fld('اديت مين؟', who); }
+  if (step === 'Sup') { sup = el('select'); sup.append(new Option('اختار المورد', '')); (XSUPS || []).forEach(x => sup.append(new Option(x.name || x, x.name || x))); fld('المورد', sup); }
+  const amt = el('input'); amt.type = 'number'; amt.inputMode = 'decimal'; amt.placeholder = '0'; fld('المبلغ', amt);
+  const note = el('input'); note.placeholder = step === 'Sup' ? 'ليه؟ (مثلاً: حساب عربية فلان)' : 'ملاحظة (اختياري)'; fld('ملاحظة', note);
+  let photo = null; if (step !== 'Sup') { const ph = el('input'); ph.type = 'file'; ph.accept = 'image/*'; ph.onchange = () => { if (ph.files[0]) shrink(ph.files[0], d => { photo = d; }); }; fld('صورة التحويل (لو اتحولت)', ph); }
+  const ok = cbtn(step === 'Sup' ? '✅ ابعت لإسماعيل يوافق' : '✓ سجّل — ومستني يأكد', 'gold', async () => { ok.disabled = true;
+    const a = +amt.value; const q = { amount: a, note: note.value, photo };
+    const r = step === 'Sup' ? await cmDo(ops('cusSupReq', { supplier: sup.value, amount: a, note: note.value })) : await cmDo(ops('cusMoveAdd', Object.assign(q, { kind: step, to: who ? who.value : '' })));
+    ok.disabled = false; if (r) cmClose(); });
+  ok.style.marginTop = '16px'; P.append(ok, cbtn('رجوع', 'ghost', () => cmOpen())); P.lastChild.style.marginTop = '8px'; }
+function cmPaid(x){ const S = $('cmSheet'), P = $('cmPanel'); S.hidden = false; P.textContent = '';
+  P.append(el('h2', '💰 دفعت لـ ' + x.supplier), el('div', money(x.amount) + ' ج من عهدتك — هتتخصم من عهدتك ومن حساب المورد', 'muted'));
+  let photo = null; const ph = el('input'); ph.type = 'file'; ph.accept = 'image/*'; ph.style.cssText = 'display:block;width:100%;margin-top:12px'; ph.onchange = () => { if (ph.files[0]) shrink(ph.files[0], d => { photo = d; }); };
+  const w = el('label', 'صورة الإيصال أو التحويل'); w.style.cssText = 'display:block;margin-top:12px;font-weight:600'; w.append(ph); P.append(w);
+  const ok = cbtn('✓ دفعت', 'gold', async () => { ok.disabled = true; const r = await cmDo(ops('cusSupPaid', x.id, { photo })); ok.disabled = false; if (r) cmClose(); }); ok.style.marginTop = '16px';
+  P.append(ok, cbtn('رجوع', 'ghost', cmClose)); P.lastChild.style.marginTop = '8px'; }
 </script>
 </body>
 </html>
