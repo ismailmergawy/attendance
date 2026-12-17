@@ -963,22 +963,14 @@ async function cLoad(){ bgPull(); cView('cList'); if (!CJOBS.length) csay('cMsg'
   try { const r = await ops('staffHome'); cmDraw(r.cm); CJOBS = r.jobs; CPHASE = r.phase || 1; csay('cMsg', ''); cRender(); return r; } catch(e){ csay('cMsg', clean(e.message), true); } }
 $('cReload').onclick = () => cLoad();
 function cNext(j){
-  // 📸 a car Ismail opened straight to the work stage still gets its reception (new cars from 12/12)
-  if (!j.asana && !(j.checks || {}).Reception && ['Received','Inspected','Estimate','ClientApproved','Working','QC'].indexOf(j.status) >= 0 && (j.opened || '') >= '2026-12-12') return ['📸 استلم العربية — دقيقة واحدة', () => qrOpen(j)];
-  if (j.asana) { const k = j.checks || {};
-    if (!k.Reception) return ['📸 استلم العربية — دقيقة واحدة', () => qrOpen(j)];
-    if (j.pend && !j.draft) return ['⏳ المقايسة عند إسماعيل — أول ما يعتمدها البنود هتظهرلك في «+ مصروف»'];
-    if (!j.items.length && !j.draft && !k.Delivery) return ['📝 اكتب المقايسة', () => cEstOpen(j)];
-    if (j.draft) return ['📝 كمّل المقايسة (' + j.draft + ') وابعتها', () => cEstOpen(j)];
-    if (!k.Delivery) return ['🏁 سلّمت العربية للعميل', () => qdOpen(j)];
-    return ['✓ اتسلمت — ' + k.Delivery]; }
-  if (j.status === 'Request') return ['📸 استلم العربية — دقيقة واحدة', () => qrOpen(j)];
-  if (j.status === 'Received') return j.type === 'Quick' ? ['مستني الفاتورة من المكتب'] : ['فحص العربية', () => cCheck(j, 'Inspection')];
-  if (j.status === 'Inspected') return [j.draft ? 'كمّل المقايسة (' + j.draft + ')' : 'اكتب المقايسة', () => cEstOpen(j)];
-  if (j.status === 'Estimate') return ['المقايسة عند إسماعيل / مستنية موافقة العميل'];
-  if (j.status === 'ClientApproved') return ['العميل وافق — ابدأ الشغل', async () => { try { await ops('startWork', j.jobNo); await cRefresh(j.jobNo, 'بدأ الشغل — ' + j.client); } catch(e){ csay('cjMsg', clean(e.message), true); } }];
-  if (['Working', 'QC', 'Invoice'].indexOf(j.status) >= 0) return (j.checks || {}).Delivery ? ['✓ اتسلمت — ' + j.checks.Delivery + ' · الفاتورة عند المكتب'] : ['🏁 سلّمت العربية للعميل', () => qdOpen(j)];
-  return [''];
+  /* 17/12 (Ismail «كل مرحلة بمرحلتها»): one button at a time — 📥 استلمت → (التشغيل: expenses) → 🏁 سلّمت.
+     The inspection, the estimate, the lift check and QC are on the side (⋯) and never hold the car. */
+  const k = j.checks || {}, PRE = ['Request', 'Received', 'Inspected', 'Estimate', 'ClientApproved'];
+  if (!k.Reception && PRE.indexOf(j.status) >= 0) return ['📸 استلمت العربية — دقيقة واحدة', () => qrOpen(j)];
+  if (k.Delivery) return ['✓ اتسلمت — ' + k.Delivery + (j.status === 'Invoice' ? ' · الفاتورة عند المكتب' : '')];
+  if (j.status === 'Invoice' && j.inv === 'Approved') return ['✅ جاهزة للتسليم — 🏁 سلّمت العربية', () => qdOpen(j)];
+  if (j.status === 'Request') return ['📸 استلمت العربية — دقيقة واحدة', () => qrOpen(j)];
+  return ['🏁 سلّمت العربية للعميل', () => qdOpen(j)];
 }
 function fmtDT(d){ if (!d) return ''; d = String(d).replace('T', ' '); const t = new Date(d.replace(' ', 'T')); if (isNaN(t)) return d;
   const days = ['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'], h = t.getHours(), m = ('0' + t.getMinutes()).slice(-2);
@@ -1069,20 +1061,22 @@ function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = 
   CCUR = j; csay('cjMsg', ''); cOpenMv(no);
   $('cjClient').textContent = j.client; $('cjCar').textContent = j.car + (j.plate ? ' · ' + j.plate : '');
   $('cjPill').textContent = ''; $('cjPill').append(el('span', CSL[j.status] || j.status, 'cpill'));
-  const S = $('cjSteps'); S.textContent = ''; S.style.gridTemplateColumns = 'repeat(' + j.path.length + ',minmax(0,1fr))'; const idx = j.path.indexOf(j.status);
-  j.path.forEach((x, i) => S.append(el('div', CSHORT[x] || x, i < idx ? 'done' : i === idx ? 'cur' : '')));
+  // 17/12: 4 steps only — the stages in between are not steps any more
+  const S = $('cjSteps'); S.textContent = ''; const ST4 = ['📥 استلام', '🔧 تشغيل', '🧾 فاتورة', '🏁 اتسلمت'];
+  const idx = j.status === 'Request' ? 0 : j.status === 'Invoice' ? ((j.checks || {}).Delivery ? 3 : 2) : ['Delivered', 'Paid'].indexOf(j.status) >= 0 ? 3 : 1;
+  S.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))'; ST4.forEach((x, i) => S.append(el('div', x, i < idx ? 'done' : i === idx ? 'cur' : '')));
   const N = $('cjNow'); N.textContent = ''; const n = cNext(j);
   if (n[1]) N.append(cbtn(n[0], '', n[1])); else N.append(el('div', n[0], 'muted'));
-  const a = el('div', null, 'acts'); if (j.ops !== false) a.append(cbtn('+ مصروف', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const x = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(x); }));
-  if (j.asana) { a.append(cbtn(j.draft ? '📝 كمّل المقايسة (' + j.draft + ')' : j.items.length ? '+ مقايسة إضافية' : '📝 مقايسة', 'ghost', () => cEstOpen(j)));
-    const k = j.checks || {}, ck = el('div', null, 'acts'); ck.style.gridTemplateColumns = '1fr 1fr';
-    [['Reception', '📥 استلام'], ['Inspection', '🔍 فحص'], ['QC', '✅ مراجعة بعد الإصلاح'], ['Delivery', '🏁 تسليم']].forEach(x => {
-      const b = cbtn((k[x[0]] ? '✓ ' : '') + x[1], k[x[0]] ? 'ghost' : 'ghost', () => k[x[0]] && x[0] !== 'QC' ? csay('cjMsg', x[1] + ' اتعمل: ' + k[x[0]]) : cCheck(j, x[0]));
-      if (k[x[0]]) b.style.opacity = '.65'; ck.append(b); });
-    N.append(ck); }
-  else if (j.status === 'Working' || j.status === 'ClientApproved') a.append(cbtn('+ مقايسة إضافية', 'ghost', () => cEstOpen(j))); else a.style.gridTemplateColumns = '1fr';
-  if (['Received', 'Inspected', 'Estimate', 'ClientApproved', 'Working'].indexOf(j.status) >= 0 || (j.asana && (j.checks || {}).Reception && !(j.checks || {}).Delivery)) { const w = cbtn(((j.checks || {}).Workshop ? '✓ ' : '') + '🔧 فحص الورشة (على الرافعة)', 'ghost', () => cCheck(j, 'Workshop')); w.style.marginTop = '8px'; N.append(w); }
-  N.append(a); const mn = cMoney(j); if (mn) N.append(mn);
+  let a = el('div', null, 'acts'); if (j.ops !== false) a.append(cbtn('+ مصروف', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const x = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(x); }));
+  // ⋯ the side records: estimate · inspection · on the lift · QC (none of them holds the car)
+  { const k = j.checks || {}; if (k.Reception || ['Request'].indexOf(j.status) < 0) {
+    const box = el('div', null, 'acts'); box.style.cssText = 'grid-template-columns:1fr 1fr;margin-top:8px;display:none';
+    const rec = (key, t) => { const b = cbtn((k[key] ? '✓ ' : '') + t, 'ghost', () => k[key] && key !== 'QC' && key !== 'Workshop' ? csay('cjMsg', t + ' اتعمل: ' + k[key]) : cCheck(j, key)); if (k[key]) b.style.opacity = '.65'; return b; };
+    if (j.ops !== false) box.append(cbtn(j.draft ? '📝 كمّل المقايسة (' + j.draft + ')' : (j.items || []).length ? '+ مقايسة إضافية' : '📝 مقايسة', 'ghost', () => cEstOpen(j)));
+    box.append(rec('Inspection', '🔍 فحص'), rec('Workshop', '🔧 على الرافعة'), rec('QC', '✅ مراجعة بعد الإصلاح'));
+    const t = cbtn('⋯ مقايسة · فحص · مراجعة', 'ghost', () => { box.style.display = box.style.display === 'none' ? 'grid' : 'none'; }); t.style.cssText = 'margin-top:8px;font-size:14px';
+    a.append(t); N.append(a, box); a = null; } }
+  if (a) N.append(a); const mn = cMoney(j); if (mn) N.append(mn);
   if (j.canBudget) { const w = el('div'); w.style.cssText = 'margin-top:10px;display:grid;gap:6px';
     const lab = (t, id) => { const l = el('label', t); l.htmlFor = id; return l; };
     const qi = el('input'); qi.id = 'cjQuote'; qi.inputMode = 'decimal'; qi.value = j.quote || ''; qi.placeholder = 'مثلاً 30000';
