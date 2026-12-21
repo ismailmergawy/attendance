@@ -76,6 +76,26 @@ li:last-child{border-bottom:0}
   #main > .top:first-child, #xList > .top:first-child, #car .top:has(#cReload), #rev > .top:first-child{display:none}
   #cMsg:empty,#msg:empty,#xListMsg:empty{display:none}
   #pushNagTxt{display:none} #pushNag{padding:8px 12px!important} #pushNag #pushNagAct{margin-top:4px!important}
+
+/* 21/12 📋 tickets: one per order, owned by one person — new → استلمت → أبديتس → خلصت → اعتماد */
+.tkSeg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.tkSeg button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 4px;font:inherit;font-weight:600;color:var(--muted)}
+.tkSeg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tkC{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 14px;border-inline-start:5px solid #9AA3AF;cursor:pointer}
+.tkC.new{border-inline-start-color:#1E8E4E}.tkC.working{border-inline-start-color:#2F5D9E}.tkC.closing{border-inline-start-color:#B08D4A}.tkC.done{border-inline-start-color:#9AA3AF;opacity:.85}.tkC.late{border-inline-start-color:#C0392B}
+.tkChip{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:20px;background:#EEF1F5;color:#3A414C}
+.tkChip.new{background:#E3F4EA;color:#1E7A45}.tkChip.working{background:#E6EEF8;color:#2F5D9E}.tkChip.closing{background:#F6EEDD;color:#8A6A2B}.tkChip.late{background:#FBE5E2;color:#B03A2E}
+.tkWhat{font-weight:700;font-size:16.5px;margin:7px 0 3px;white-space:pre-wrap}
+.tkMeta{font-size:13px;color:var(--muted)}
+.tkSheet{position:fixed;inset:0;background:rgba(15,20,30,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.tkSheet[hidden]{display:none}
+.tkPanel{background:var(--bg,#F4F5F7);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.tkLine{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.tkLine .d{flex:1;min-width:0;white-space:pre-wrap}
+.tkBig{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:700;font-size:17px;color:#fff;background:#1E8E4E;margin-top:10px}
+.tkBtn{border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-weight:600;background:var(--surface);color:inherit;flex:1}
+.tkBtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.tkTa{width:100%;min-height:84px;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;margin-top:8px;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -93,7 +113,7 @@ li:last-child{border-bottom:0}
   </section>
 
   <!-- Main -->
-  <div class="tabs" id="tabs" hidden><button id="tAtt" class="on">⏱ الحضور</button><button id="tCar" hidden>🚗 العربيات</button><button id="tExp">💸 المصاريف</button><button id="tRev" hidden>🧾 مراجعة <span id="nRev"></span></button></div>
+  <div class="tabs" id="tabs" hidden><button id="tAtt" class="on">⏱ الحضور</button><button id="tTk">📋 المطلوب <span id="nTk"></span></button><button id="tCar" hidden>🚗 العربيات</button><button id="tExp">💸 المصاريف</button><button id="tRev" hidden>🧾 مراجعة <span id="nRev"></span></button></div>
   <div id="cmBox" class="card" hidden style="margin:0 0 12px;border-inline-start:4px solid #2E7A45"></div>
   <div id="dutyBox" class="card" hidden style="margin:0 0 12px;border-inline-start:4px solid #B08D4A"></div>
   <div id="cmSheet" hidden style="position:fixed;inset:0;z-index:80;background:rgba(17,20,24,.45)"><div id="cmPanel" class="card" style="position:absolute;inset:auto 0 0 0;max-height:90vh;overflow:auto;margin:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))"></div></div>
@@ -175,6 +195,11 @@ li:last-child{border-bottom:0}
 
 
   <!-- Cars: the work steps (reception, inspection, estimate, QC, delivery) — same data as the Operations system -->
+  <section id="tk" hidden style="display:flex;flex-direction:column;gap:10px">
+    <div class="tkSeg" id="tkSeg"></div>
+    <div id="tkList" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+  <div id="tkSheet" class="tkSheet" hidden><div class="tkPanel" id="tkPanel"></div></div>
   <section id="rev" hidden style="display:flex;flex-direction:column;gap:12px">
     <div class="top"><h1>🧾 مراجعة المصاريف</h1><button class="link" id="rReload">↻ تحديث</button></div>
     <div class="muted" style="font-size:13px">راجع مصاريف النهارده قبل ما تمشي: صلّح الاسم أو المبلغ، وبعدين ✓ اعتمد.</div>
@@ -351,7 +376,7 @@ async function call(fn, ...args){
 function getPin(){ try { return localStorage.getItem('lvms_pin'); } catch(e){ return null; } }
 function savePin(p){ try { p ? localStorage.setItem('lvms_pin', p) : localStorage.removeItem('lvms_pin'); } catch(e){} }
 let TAB = 'att';
-function show(id){ $('login').hidden = id !== 'login'; $('tabs').hidden = id === 'login'; $('main').hidden = id !== 'main' || TAB !== 'att'; $('exp').hidden = id !== 'main' || TAB !== 'exp'; $('car').hidden = id !== 'main' || TAB !== 'car'; $('rev').hidden = id !== 'main' || TAB !== 'rev'; }
+function show(id){ $('login').hidden = id !== 'login'; $('tabs').hidden = id === 'login'; $('main').hidden = id !== 'main' || TAB !== 'att'; $('exp').hidden = id !== 'main' || TAB !== 'exp'; $('car').hidden = id !== 'main' || TAB !== 'car'; $('rev').hidden = id !== 'main' || TAB !== 'rev'; $('tk').hidden = id !== 'main' || TAB !== 'tk'; }
 function clean(m){ return String(m||'').replace(/^Error:\s*/, '').replace(/^Exception:\s*/, ''); }
 
 function tick(){ const n = new Date();
@@ -575,15 +600,72 @@ document.addEventListener('click', e => { const b = e.target.closest('button,a,[
 window.addEventListener('error', e => uEv('err', 'JS: ' + (e.message || '') + ' @' + uWhere()));
 window.addEventListener('unhandledrejection', e => { const m = String(e.reason && e.reason.message || e.reason || ''); if (!/مفيش اتصال/.test(m)) uEv('err', 'unhandled: ' + m.slice(0, 80)); });
 let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PREC = null, XJC = [], XDEALS = null, DREC = null;
+/* 📋 «المطلوب» — tickets (21/12, Ismail «زى تيكت احترافيه… مش نوتفيكشين تتوه وسط الدوشه») */
+let TKV = 'open', TKL = [], TKCUR = null;
+async function tkCount(){ try { const L = await ops('taskList', {}); tkBadge((L || []).filter(t => t.kind !== 'Ask' && ((t.mine && t.status === 'Open') || (t.gave && t.status === 'Closing'))).length); } catch(e){} }
+const TK_ST = { new: ['🟢 جديدة', 'new'], working: ['🔧 شغّال عليها', 'working'], closing: ['⏳ مستنية الاعتماد', 'closing'], done: ['✅ اتقفلت', 'done'], cancelled: ['اتلغت', 'done'] };
+function tkFmt(d){ d = String(d || ''); return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + d.slice(11, 16) : ''; }
+async function tkLoad(){ let L; try { L = await ops('taskList', { done: true }); } catch(e){ $('tkList').textContent = clean(e.message); return; }
+  TKL = (L || []).filter(t => t.kind !== 'Ask' && (t.mine || t.gave));
+  const open = TKL.filter(t => t.status === 'Open' && t.mine), gave = TKL.filter(t => t.status === 'Open' && t.gave), wait = TKL.filter(t => t.status === 'Closing'), done = TKL.filter(t => t.status === 'Done' || t.status === 'Cancelled');
+  tkBadge(open.length + wait.filter(t => t.gave).length);
+  const seg = $('tkSeg'); seg.textContent = '';
+  [['open', 'مفتوحة', open.length + gave.length], ['wait', 'مستنية اعتماد', wait.length], ['done', 'اتقفلت', 0]].forEach(x => { const b = el('button', x[1] + (x[2] ? ' (' + x[2] + ')' : '')); b.type = 'button'; if (TKV === x[0]) b.className = 'on'; b.onclick = () => { TKV = x[0]; tkLoad(); }; seg.append(b); });
+  const B = $('tkList'); B.textContent = '';
+  if (TKV === 'open') { if (!open.length && !gave.length) B.append(el('div', 'مفيش حاجة مطلوبة منك دلوقتي 👍', 'card muted'));
+    open.sort((a, b) => (a.state === 'new' ? 0 : 1) - (b.state === 'new' ? 0 : 1) || (b.late - a.late) || a.due.localeCompare(b.due)).forEach(t => B.append(tkCard(t)));
+    if (gave.length) { B.append(el('div', '📤 طلبتها من غيرك', 'tkMeta')); gave.forEach(t => B.append(tkCard(t))); } }
+  else { const show = TKV === 'wait' ? wait : done.slice(0, 40);
+    if (!show.length) B.append(el('div', TKV === 'wait' ? 'مفيش حاجة مستنية اعتماد' : 'لسه مفيش حاجة اتقفلت', 'card muted'));
+    show.forEach(t => B.append(tkCard(t))); } }
+function tkBadge(n){ const b = $('nTk'); if (b) b.textContent = n ? '(' + n + ')' : ''; }
+function tkCard(t){ const st = t.status === 'Open' && t.late ? 'late' : (TK_ST[t.state] || TK_ST.new)[1], c = el('div', null, 'tkC ' + st); c.onclick = () => tkOpen(t.id);
+  const top = el('div'); top.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:center';
+  top.append(el('span', t.status === 'Open' && t.late ? '🔴 متأخرة' : (TK_ST[t.state] || TK_ST.new)[0], 'tkChip ' + st), el('span', t.notes ? '💬 ' + t.notes : '', 'tkMeta'));
+  const w = el('div', t.what, 'tkWhat'); w.dir = 'auto';
+  const by = t.gave ? 'لـ ' + t.person : 'من ' + t.by;
+  c.append(top, w, el('div', by + (t.status === 'Open' ? ' · ' + (t.late ? 'كانت قبل ' : 'قبل ') + tkFmt(t.due) : t.status === 'Closing' ? ' · قفلها ' + tkFmt(t.closeAt) : ' · ' + tkFmt(t.doneAt)) + (t.jobNo ? ' · 🚗 ' + t.jobNo : ''), 'tkMeta'));
+  return c; }
+function tkClose(){ $('tkSheet').hidden = true; TKCUR = null; }
+$('tkSheet') && ($('tkSheet').onclick = e => { if (e.target.id === 'tkSheet') tkClose(); });
+async function tkOpen(id){ let t; try { t = await ops('taskGet', id); } catch(e){ alert(clean(e.message)); return; } TKCUR = t; const P = $('tkPanel'); P.textContent = ''; $('tkSheet').hidden = false;
+  const st = t.status === 'Open' && t.late ? 'late' : (TK_ST[t.state] || TK_ST.new)[1];
+  const hd = el('div'); hd.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px';
+  const x = el('button', '✕'); x.type = 'button'; x.style.cssText = 'border:0;background:none;font-size:20px;padding:4px 8px;color:var(--muted)'; x.onclick = tkClose;
+  hd.append(el('span', t.status === 'Open' && t.late ? '🔴 متأخرة' : (TK_ST[t.state] || TK_ST.new)[0], 'tkChip ' + st), x);
+  const w = el('div', t.what, 'tkWhat'); w.dir = 'auto'; w.style.fontSize = '18px';
+  P.append(hd, w, el('div', 'من ' + t.by + ' لـ ' + t.person + ' · اتفتحت ' + tkFmt(t.at) + (t.status === 'Open' ? ' · ' + (t.late ? 'كانت قبل ' : 'مطلوبة قبل ') + tkFmt(t.due) : '') + (t.jobNo ? ' · 🚗 ' + t.jobNo : ''), 'tkMeta'));
+  const act = el('div'); P.append(act);
+  if (t.isOwner && t.status === 'Open' && !t.ack) { const g = el('button', '✅ استلمت'); g.className = 'tkBig'; g.type = 'button'; g.onclick = async () => { g.disabled = true; try { await ops('taskAck', t.id); } catch(e){ alert(clean(e.message)); } tkOpen(t.id); tkLoad(); }; act.append(g); }
+  if (['Open', 'Closing'].indexOf(t.status) >= 0) {
+    const ta = el('textarea'); ta.className = 'tkTa'; ta.placeholder = t.isOwner ? 'اكتب أبديت — وصلت لفين؟' : 'اكتب ملاحظة أو سؤال'; ta.dir = 'auto';
+    const row = el('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:8px';
+    const up = el('button', '📝 ابعت أبديت'); up.className = 'tkBtn'; up.type = 'button'; up.onclick = async () => { if (!ta.value.trim()) { ta.focus(); return; } up.disabled = true; try { await ops('taskUpdate', t.id, ta.value); } catch(e){ alert(clean(e.message)); } tkOpen(t.id); tkLoad(); };
+    row.append(up);
+    if (t.isOwner && t.status === 'Open') { const dn = el('button', '🏁 خلصت'); dn.className = 'tkBtn pri'; dn.type = 'button'; dn.onclick = async () => { if (!confirm('خلصتها؟ هتروح لـ ' + t.by + ' يعتمد القفل')) return; dn.disabled = true; try { await ops('taskDone', t.id, ta.value); } catch(e){ alert(clean(e.message)); } tkOpen(t.id); tkLoad(); }; row.append(dn); }
+    act.append(ta, row);
+    if (t.status === 'Closing') act.append(el('div', '⏳ قفلتها — مستنية ' + t.by + ' يعتمد. لو رجّعها هتلاقيها هنا تاني.', 'tkMeta'));
+    if (t.canOk) { const r2 = el('div'); r2.style.cssText = 'display:flex;gap:8px;margin-top:8px';
+      const ok = el('button', '✅ اعتمد القفل'); ok.className = 'tkBtn pri'; ok.type = 'button'; ok.onclick = async () => { ok.disabled = true; try { await ops('taskApprove', t.id, true, ta.value); } catch(e){ alert(clean(e.message)); } tkOpen(t.id); tkLoad(); };
+      const bk = el('button', '↩️ رجّعها'); bk.className = 'tkBtn'; bk.type = 'button'; bk.onclick = async () => { if (!ta.value.trim()) { alert('اكتب في الخانة ليه بترجّعها'); ta.focus(); return; } bk.disabled = true; try { await ops('taskApprove', t.id, false, ta.value); } catch(e){ alert(clean(e.message)); } tkOpen(t.id); tkLoad(); };
+      r2.append(ok, bk); act.append(r2); } }
+  const KL = { ack: '✅ استلم', update: '📝', close: '🏁 قال خلص', done: '✅ اتقفلت', ok: '✅ اعتمد القفل', back: '↩️ رجّعها' };
+  const tl = el('div'); tl.style.marginTop = '14px'; tl.append(el('div', 'اللي حصل', 'tkMeta'));
+  const lines = [{ at: t.at, by: t.by, kind: 'open', text: 'فتح التيكت' }].concat(t.notes || []);
+  lines.slice().reverse().forEach(n => { const r = el('div', null, 'tkLine'); const d = el('div', null, 'd'); d.dir = 'auto';
+    d.append(el('b', n.by + ' '), document.createTextNode((KL[n.kind] && n.kind !== 'update' ? KL[n.kind] + (n.text && n.text !== 'استلمت' && n.text !== 'خلصت' && n.text !== 'اعتمد القفل' ? ' — ' + n.text : '') : n.kind === 'open' ? '📌 ' + n.text : n.text)));
+    r.append(d, el('span', tkFmt(n.at), 'tkMeta')); tl.append(r); });
+  P.append(tl); }
 /* 📋 «المطلوب منك» — what the system expects from this person, with the deadline (late in red) */
-let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_T < 60000) return; DUTY_T = Date.now(); const B = $('dutyBox'); if (!B) return;
-  let r; try { r = await ops('myDuties'); } catch (e) { return; } B.textContent = ''; if (!r.list.length) { B.hidden = true; return; }
+let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_T < 60000) return; DUTY_T = Date.now(); tkCount(); const B = $('dutyBox'); if (!B) return;
+  let r; try { r = await ops('myDuties'); } catch (e) { return; } r.list = r.list.filter(d => !/^task:/.test(d.link) || /^❓/.test(d.what)); B.textContent = '';   // 21/12: 📌 orders live in the «📋 المطلوب» tab now if (!r.list.length) { B.hidden = true; return; }
   const late = r.list.filter(d => d.late).length, h = el('div'); h.style.cssText = 'display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px'; h.append(el('span', '📋 المطلوب منك (' + r.list.length + ')'), el('span', late ? '🔴 ' + late + ' متأخر' : '✓ في الميعاد')); B.append(h);
   if (r.week && r.week.closed) { const w = r.week; B.append(el('div', 'آخر 7 أيام: قفلت ' + w.closed + ' · ' + w.onPct + '% في الميعاد · متوسط ' + (w.avgH < 1 ? 'أقل من ساعة' : w.avgH + ' ساعة'), 'muted')); }
   r.list.slice(0, 6).forEach(d => { const row = el('div'); row.onclick = () => dutyGo(d.link); row.style.cssText = 'cursor:pointer;padding:6px 0;border-top:1px solid rgba(128,128,128,.2);' + (d.late ? 'color:#C0392B' : ''); row.append(el('div', d.what), el('div', (d.late ? 'متأخر — كان ' : 'قبل ') + d.due.slice(5).replace('-', '/').replace(' 00:00', ''), 'muted')); B.append(row); });
   B.hidden = TAB !== 'att'; }   // 16/12 (Ismail «ابسط»): on the attendance tab only — the 🔔 carries it everywhere else
 // a duty line opens the place to do it: the expense questions, a car, or the Ops system for office work
 function dutyGo(link){ link = String(link || '');
+  if (/^(task|tk):/.test(link)) { const id = link.replace(/^(task|tk):/, ''); tab('tk'); tkOpen(id); return; }
   if (/^task:/.test(link)) { const id = link.slice(5); (async () => { try { const L = await ops('taskList', { done: true }); const t = (L || []).find(x => x.id === id);
       if (!t || t.status !== 'Open') { alert('المهمة دي اتقفلت'); return dutyLoad(); }
       const AK = t.kind === 'Ask'; const note = prompt(AK ? '❓ ' + t.by + ' بيسأل:\n' + t.what + '\n\nاكتب ردك ودوس OK' : '📌 ' + t.what + '\n\nخلصتها؟ اكتب كلمة عن اللي اتعمل (اختياري) ودوس OK', ''); if (note === null) return; if (AK && !note.trim()) { alert('اكتب ردك'); return; }
@@ -592,8 +674,8 @@ function dutyGo(link){ link = String(link || '');
   if (link === 'tg:link') { const c = $('tgCard'); c.hidden = false; tgShow(); pushShow(); setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); return; }
   if (/^car:/.test(link)) { tab('car'); return; }
   if (/^(job|stl|col|fu|page|sup):/.test(link)) { location.href = 'https://luxury-vms-ops.onrender.com/?page=admin'; } }
-function tab(t){ if (TAB !== t) uEv('page', (window.U_TAB || {})[t] || t); TAB = t; { const db = $('dutyBox'); if (db && db.childNodes.length) db.hidden = t !== 'att'; } dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; show('main'); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
-$('tAtt').onclick = () => tab('att'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
+function tab(t){ if (TAB !== t) uEv('page', (window.U_TAB || {})[t] || t); TAB = t; { const db = $('dutyBox'); if (db && db.childNodes.length) db.hidden = t !== 'att'; } dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; $('tTk').className = t === 'tk' ? 'on' : ''; show('main'); if (t === 'tk') tkLoad(); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
+$('tAtt').onclick = () => tab('att'); $('tTk').onclick = () => tab('tk'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }
 async function xLoad(){ iLoad();
   xView('list'); $('xListMsg').className = 'msg'; if (!XJOBS.length) $('xListMsg').textContent = 'بيحمّل…';
