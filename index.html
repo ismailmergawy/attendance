@@ -1125,7 +1125,8 @@ $('rAll').onclick = async () => { const ids = RV ? RV.list.filter(x => !x.test &
 // two tabs: cars still to be picked up (requests) / cars with us (in work) — the choice is remembered on this phone
 let CSUB = (() => { try { return localStorage.getItem('csub') || 'work'; } catch (e) { return 'work'; } })();
 function cRender(){ const box = $('cJobs'); box.textContent = '';
-  const RQ = CJOBS.filter(j => j.status === 'Request'), WK = CJOBS.filter(j => j.status !== 'Request');
+  // 21/12 (Ismail «عاوز التشغيل بس»): a car already handed to the client and waiting for its invoice is the office's — not in «في التشغيل». A car still with us (even if its invoice is ready) stays, the team has to deliver it
+  const RQ = CJOBS.filter(j => j.status === 'Request'), WK = CJOBS.filter(j => j.status !== 'Request' && ['Delivered', 'Paid', 'History'].indexOf(j.status) < 0 && !(j.status === 'Invoice' && (j.checks || {}).Delivery));
   const st = el('div', null, 'csub'); [['req', '📥 الطلبات', RQ.length], ['work', '🔧 في التشغيل', WK.length]].forEach(([k, t, n]) => { const b = el('button', null, CSUB === k ? 'on' : ''); b.type = 'button';
     b.append(document.createTextNode(t + ' '), el('span', String(n), 'cn')); b.onclick = () => { CSUB = k; try { localStorage.setItem('csub', k); } catch (e) {} cRender(); }; st.append(b); }); box.append(st);
   const LIST = window.CSEARCH ? CJOBS : CSUB === 'req' ? RQ : WK; if (window.CSEARCH) st.hidden = true;
