@@ -113,7 +113,7 @@ li:last-child{border-bottom:0}
   </section>
 
   <!-- Main -->
-  <div class="tabs" id="tabs" hidden><button id="tAtt" class="on">⏱ الحضور</button><button id="tTk">📋 المطلوب <span id="nTk"></span></button><button id="tCar" hidden>🚗 العربيات</button><button id="tExp">💸 المصاريف</button><button id="tRev" hidden>🧾 مراجعة <span id="nRev"></span></button></div>
+  <div class="tabs" id="tabs" hidden><button id="tAtt" class="on">الحضور</button><button id="tTk">المطلوب <span id="nTk"></span></button><button id="tCar" hidden>العربيات</button><button id="tExp">المصاريف</button><button id="tRev" hidden>مراجعة <span id="nRev"></span></button></div>
   <div id="cmBox" class="card" hidden style="margin:0 0 12px;border-inline-start:4px solid #2E7A45"></div>
   <div id="dutyBox" class="card" hidden style="margin:0 0 12px;border-inline-start:4px solid #B08D4A"></div>
   <div id="cmSheet" hidden style="position:fixed;inset:0;z-index:80;background:rgba(17,20,24,.45)"><div id="cmPanel" class="card" style="position:absolute;inset:auto 0 0 0;max-height:90vh;overflow:auto;margin:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))"></div></div>
@@ -594,7 +594,7 @@ async function PTR_DO(){ if (TAB === 'att') await load(); else tab(TAB); await n
     if(!go){ hide(); return; } var i=mk(); i.style.transition='transform .15s'; i.style.transform='translate(-50%,0)'; i.textContent='⏳  بيحدّث…';
     Promise.resolve().then(PTR_DO).catch(function(){}).then(function(){ setTimeout(hide,500); }); },{passive:true});
 })();
-var U_TAB = { att: 'الحضور', exp: 'المصاريف', car: 'العربيات', rev: 'المراجعة' };
+var U_TAB = { tk: 'المطلوب', att: 'الحضور', exp: 'المصاريف', car: 'العربيات', rev: 'المراجعة' };
 function uWhere(){ const ov = [...document.querySelectorAll('.overlay,.sheet,[role=dialog]')].find(x => !x.hidden && x.offsetParent !== null); const h = ov && ov.querySelector('h2,h3,b'); return h ? 'نافذة: ' + h.textContent.trim().slice(0, 30) : (U_TAB[TAB] || TAB); }
 document.addEventListener('click', e => { const b = e.target.closest('button,a,[role=button],.chip'); if (!b) return; const t = (b.title || b.textContent || b.id || '').trim(); if (t) uEv('tap', uWhere() + ' › ' + t.slice(0, 50)); }, true);
 window.addEventListener('error', e => uEv('err', 'JS: ' + (e.message || '') + ' @' + uWhere()));
