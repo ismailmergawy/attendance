@@ -1285,7 +1285,10 @@ function qrDraw(){ if (QR.dl) return qdDraw(); const S = $('qrStep'), st = QR.st
     const lb = el('label', QR.url[st] ? '📷 صوّر تاني' : '📷 صوّر', 'qrbig'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.hidden = true; lb.append(inp);
     inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; csay('qrMsg', 'بيجهّز الصورة…');
       shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; QR.st++; qrDraw(); }); };
-    S.append(lb); if (QR.url[st]) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); }));
+    // 23/12 (Ismail «يقدروا يرفعوا من الجالارى»): the same photo can come from the gallery
+    const gl = el('label', '🖼 من الجاليري', 'btn ghost'), gi = el('input'); gi.type = 'file'; gi.accept = 'image/*'; gi.hidden = true; gl.append(gi); gl.style.cssText = 'display:block;text-align:center;margin-top:8px';
+    gi.onchange = () => { const f = gi.files && gi.files[0]; if (!f) return; csay('qrMsg', 'بيجهّز الصورة…'); shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; QR.st++; qrDraw(); }); };
+    S.append(lb, gl); if (QR.url[st]) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); }));
     if (back) S.append(back); return; }
   if (st === NP) { S.append(el('div', '🔢', 'ico'), el('h2', 'عداد الكيلومترات'));
     kmBox(S, QR, () => { QR.st++; qrDraw(); }); if (back) S.append(back); return; }
@@ -1311,7 +1314,7 @@ function qrDraw(){ if (QR.dl) return qdDraw(); const S = $('qrStep'), st = QR.st
   S.append(sv, back); }
 function kmBox(S, O, next, min){ const inp = el('input'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.placeholder = 'اكتب العداد — مثلاً 52300'; inp.value = O.km || ''; inp.style.cssText = 'font-size:22px;text-align:center';
   inp.oninput = () => O.km = inp.value.replace(/[^0-9]/g, '');
-  const lb = el('label', '📷 صوّر التابلوه والسيستم يقرا الرقم', 'btn ghost'), f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.setAttribute('capture', 'environment'); f.hidden = true; lb.append(f);
+  const lb = el('label', '📷 صورة التابلوه (كاميرا أو جاليري) والسيستم يقرا الرقم', 'btn ghost'), f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.hidden = true; lb.append(f);   // 23/12: no capture → the phone offers camera or gallery
   f.onchange = () => { const x = f.files && f.files[0]; if (!x) return; csay('qrMsg', '⏳ بيقرا العداد…');
     shrink(x, async (d) => { try { const r = await ops('quickRead', { kind: 'km', image: d }); if (r && r.km) { O.km = String(r.km); inp.value = O.km; if (r.fuel) O.fuel = r.fuel; csay('qrMsg', '✓ اتقرا: ' + Number(r.km).toLocaleString('en-US') + ' كم — راجعه'); } else csay('qrMsg', 'مقدرتش أقرا الرقم — اكتبه بإيدك', true); } catch (e) { csay('qrMsg', clean(e.message), true); } }); };
   S.append(inp, lb, cbtn('التالي ←', '', () => { const v = Number(O.km || 0); if (!(v > 0)) return csay('qrMsg', 'اكتب العداد الأول', true); if (min && v < min) return csay('qrMsg', 'العداد (' + v + ') أقل من عداد الاستلام (' + min + ') — راجعه', true); next(); })); }
