@@ -18,7 +18,7 @@
       const m = await fb(), reg = await navigator.serviceWorker.register('firebase-messaging-sw.js'); await navigator.serviceWorker.ready;
       const token = await m.getToken({ vapidKey: self.FB_VAPID, serviceWorkerRegistration: reg }); if (!token) throw new Error('مقدرتش أسجل الموبايل — جرب تاني');
       try { localStorage.setItem('pushTok', token); } catch (e) {}
-      m.onMessage(p => { const n = (p && p.notification) || {}; reg.showNotification(n.title || 'Luxury VMS', { body: n.body || '', icon: 'icon-192.png' }); });
+      m.onMessage(p => { const n = (p && p.notification) || {}, lk = ((p && p.data) || {}).link || ((p && p.fcmOptions) || {}).link || ''; reg.showNotification(n.title || 'Luxury VMS', { body: n.body || '', icon: 'icon-192.png', data: { link: lk } }); });   // 26/12: a notice that arrives while the app is open keeps its link
       return call('pushReg', { token: token, device: ios() ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Browser' });
     },
     async disable(call) { let t = ''; try { t = localStorage.getItem('pushTok') || ''; localStorage.removeItem('pushTok'); } catch (e) {} return call('pushOff', { token: t }); },
