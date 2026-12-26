@@ -416,7 +416,7 @@ async function load(){
   try {
     const s = await call('empState', PIN);
     show('main');
-    $('who').textContent = s.name; cProbe(); pushNag(); tgtCard(s.name);
+    $('who').textContent = s.name; cProbe(); pushNag(); tgtCard(s.name); if (!window.__goDone) { window.__goDone = 1; goFromNotice(); }
     const b = $('act'); b.className = 'act ' + s.next; b.textContent = s.next === 'in' ? 'Check-in' : 'Check-out'; b.disabled = false;
     $('sIn').textContent = t12(s.today.firstIn) || '—';
     $('sOut').textContent = t12(s.today.lastOut) || '—';
@@ -722,8 +722,14 @@ function dutyGo(link){ link = String(link || '');
       await ops('taskDone', id, note); alert(AK ? '💬 ردك وصل لـ ' + t.by : '✅ اتقفلت — ' + t.by + ' هيعرف'); dutyLoad(); } catch (e) { alert(clean(e.message)); } })(); return; }
   if (link === 'exp:ask') { tab('exp'); setTimeout(() => { const c = $('xAskC'); if (c && !c.hidden) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 900); return; }
   if (link === 'tg:link') { const c = $('tgCard'); c.hidden = false; tgShow(); pushShow(); setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); return; }
-  if (/^car:/.test(link)) { tab('car'); return; }
-  if (/^(job|stl|col|fu|page|sup):/.test(link)) { location.href = 'https://luxury-vms-ops.onrender.com/?page=admin'; } }
+  // 26/12 (Ismail «يدوس على النوتفيكيشن توديه للحاجة المطلوبة منه»): a notice about a car opens that car; money → custody; HR → attendance
+  const mj = link.match(/^(?:job|car):([^#]+)/); if (mj) { const no = mj[1]; if ($('tCar').hidden) { tab('exp'); return; } tab('car'); (async () => { for (let i = 0; i < 20 && !CJOBS.length; i++) await new Promise(r => setTimeout(r, 300)); if (CJOBS.find(x => x.jobNo === no)) cOpen(no); else { window.CSEARCH = no; cRender && cRender(); } })(); return; }
+  if (link === 'page:cash') { tab('att'); if (typeof cmOpen === 'function') setTimeout(() => cmOpen(), 600); return; }
+  if (link === 'hr:') { tab('att'); return; }
+  if (link === 'page:tgt' || link === 'page:duties') { tab('att'); return; } }
+// a tapped phone notice: the link comes in the address (?go=) or from the background worker (app already open)
+function goFromNotice(){ try { const g = new URLSearchParams(location.search).get('go'); if (g) { history.replaceState(null, '', location.pathname); setTimeout(() => dutyGo(g), 900); } } catch (e) {} }
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.go) dutyGo(d.go); });
 function tab(t){ if (TAB !== t) uEv('page', (window.U_TAB || {})[t] || t); TAB = t; { const db = $('dutyBox'); if (db && db.childNodes.length) db.hidden = t !== 'att'; } dutyLoad(); $('tAtt').className = t === 'att' ? 'on' : ''; $('tExp').className = t === 'exp' ? 'on' : ''; $('tCar').className = t === 'car' ? 'on' : ''; $('tRev').className = t === 'rev' ? 'on' : ''; $('tTk').className = t === 'tk' ? 'on' : ''; show('main'); if (t === 'tk') tkLoad(); if (t === 'rev') rLoad(); if (t === 'exp') xLoad(); if (t === 'car') cLoad(); }
 $('tAtt').onclick = () => tab('att'); $('tTk').onclick = () => tab('tk'); $('tExp').onclick = () => tab('exp'); $('tCar').onclick = () => tab('car'); $('tRev').onclick = () => tab('rev');
 function xView(v){ $('xList').hidden = v !== 'list'; $('xForm').hidden = v !== 'form'; window.scrollTo(0,0); }
