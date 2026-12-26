@@ -612,6 +612,14 @@ document.addEventListener('click', e => { const b = e.target.closest('button,a,[
 window.addEventListener('error', e => uEv('err', 'JS: ' + (e.message || '') + ' @' + uWhere()));
 window.addEventListener('unhandledrejection', e => { const m = String(e.reason && e.reason.message || e.reason || ''); if (!/مفيش اتصال/.test(m)) uEv('err', 'unhandled: ' + m.slice(0, 80)); });
 let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PREC = null, XJC = [], XDEALS = null, DREC = null;
+/* 📝 car notes (26/12, Ismail «خانة جوه العربية يتكتب فيها ملاحظة») — written here, seen by Ismail and on Asana */
+async function ntLoad(no){ const B = $('ntBox'); if (!B) return; let r; try { r = await ops('jobNotes', no, { noAsana: true }); } catch (e) { return; } if (!CCUR || CCUR.jobNo !== no) return;
+  const L = r.list.filter(x => x.kind === 'note' || x.kind === 'stage').slice(0, 10); B.textContent = '';
+  const hd = el('div', null, 'phHd'); hd.append(el('span', '📝 الملاحظات' + (L.length ? ' (' + L.length + ')' : ''))); B.append(hd);
+  const ta = el('textarea'); ta.className = 'tkTa'; ta.placeholder = 'اكتب ملاحظة على العربية — إسماعيل هيشوفها'; ta.dir = 'auto'; ta.style.minHeight = '64px';
+  const sv = cbtn('حفظ الملاحظة', 'ghost', async () => { if (!ta.value.trim()) { ta.focus(); return; } sv.disabled = true; try { await ops('jobNoteAdd', no, ta.value); } catch (e) { alert(clean(e.message)); } ntLoad(no); }); sv.style.marginTop = '6px';
+  B.append(ta, sv);
+  L.forEach(x => { const d = el('div', null, 'tkLine'); const t = el('div', null, 'd'); t.dir = 'auto'; t.append(el('b', (x.kind === 'stage' ? '🧰 ' : '📝 ') + x.by + ' '), document.createTextNode(x.text)); d.append(t, el('span', String(x.at).slice(8, 10) + '/' + String(x.at).slice(5, 7), 'tkMeta')); B.append(d); }); }
 /* 📷 visit photos (26/12, Ismail «تاب جوه العربية يرفع منها الصور… واضح وثابت على طول الشغلانة») */
 const PH_K = [['Work', '🔧 شغل'], ['Reception', '📥 استلام'], ['Delivery', '🏁 تسليم'], ['Other', '📎 تاني']];
 function phThumb(f, done){ const img = new Image(), url = URL.createObjectURL(f); img.onload = () => { const k = Math.min(1, 220 / Math.max(img.width, img.height)), c = document.createElement('canvas');
@@ -1203,7 +1211,7 @@ function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = 
     const t = cbtn('⋯ مقايسة · فحص · مراجعة', 'ghost', () => { box.style.display = box.style.display === 'none' ? 'grid' : 'none'; }); t.style.cssText = 'margin-top:8px;font-size:14px';
     a.append(t); N.append(a, box); a = null; } }
   if (a) N.append(a); const mn = cMoney(j); if (mn) N.append(mn);
-  { const pb = el('div', null, 'phBox'); pb.id = 'phBox'; N.append(pb); phLoad(j.jobNo); }
+  { const pb = el('div', null, 'phBox'); pb.id = 'phBox'; N.append(pb); phLoad(j.jobNo); const nb = el('div', null, 'phBox'); nb.id = 'ntBox'; N.append(nb); ntLoad(j.jobNo); }
   if (j.canBudget) { const w = el('div'); w.style.cssText = 'margin-top:10px;display:grid;gap:6px';
     const lab = (t, id) => { const l = el('label', t); l.htmlFor = id; return l; };
     const qi = el('input'); qi.id = 'cjQuote'; qi.inputMode = 'decimal'; qi.value = j.quote || ''; qi.placeholder = 'مثلاً 30000';
