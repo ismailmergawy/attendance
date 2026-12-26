@@ -96,6 +96,17 @@ li:last-child{border-bottom:0}
 .tkBtn{border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-weight:600;background:var(--surface);color:inherit;flex:1}
 .tkBtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
 .tkTa{width:100%;min-height:84px;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;margin-top:8px;box-sizing:border-box}
+
+/* 26/12 📷 visit photos — one place on the car page */
+.phBox{margin-top:14px}
+.phHd{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:8px}
+.phGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+.phT{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--soft,#EEF1F5);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+.phT img{width:100%;height:100%;object-fit:cover;display:block}
+.phT span{position:absolute;inset:auto 0 0 0;font-size:11px;font-weight:600;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.6));padding:10px 4px 3px;text-align:center}
+.phKinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.phKinds button{border:1px solid var(--line);border-radius:10px;padding:10px 2px;font:inherit;font-weight:600;background:var(--surface);color:inherit}
+.phKinds button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -200,6 +211,7 @@ li:last-child{border-bottom:0}
     <div id="tkList" style="display:flex;flex-direction:column;gap:10px"></div>
   </section>
   <div id="tkSheet" class="tkSheet" hidden><div class="tkPanel" id="tkPanel"></div></div>
+  <div id="phSheet" class="tkSheet" hidden><div class="tkPanel" id="phPanel"></div></div>
   <section id="rev" hidden style="display:flex;flex-direction:column;gap:12px">
     <div class="top"><h1>🧾 مراجعة المصاريف</h1><button class="link" id="rReload">↻ تحديث</button></div>
     <div class="muted" style="font-size:13px">راجع مصاريف النهارده قبل ما تمشي: صلّح الاسم أو المبلغ، وبعدين ✓ اعتمد.</div>
@@ -600,6 +612,36 @@ document.addEventListener('click', e => { const b = e.target.closest('button,a,[
 window.addEventListener('error', e => uEv('err', 'JS: ' + (e.message || '') + ' @' + uWhere()));
 window.addEventListener('unhandledrejection', e => { const m = String(e.reason && e.reason.message || e.reason || ''); if (!/مفيش اتصال/.test(m)) uEv('err', 'unhandled: ' + m.slice(0, 80)); });
 let XJOBS = [], XSUPS = [], XCUR = null, XPAY = '', XREC = null, XPETTY = [], PREC = null, XJC = [], XDEALS = null, DREC = null;
+/* 📷 visit photos (26/12, Ismail «تاب جوه العربية يرفع منها الصور… واضح وثابت على طول الشغلانة») */
+const PH_K = [['Work', '🔧 شغل'], ['Reception', '📥 استلام'], ['Delivery', '🏁 تسليم'], ['Other', '📎 تاني']];
+function phThumb(f, done){ const img = new Image(), url = URL.createObjectURL(f); img.onload = () => { const k = Math.min(1, 220 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); done(c.toDataURL('image/jpeg', 0.6)); }; img.onerror = () => done(''); img.src = url; }
+async function phLoad(no){ const B = $('phBox'); if (!B) return; let r; try { r = await ops('jobPhotos', no); } catch (e) { return; } if (!CCUR || CCUR.jobNo !== no) return;
+  B.textContent = ''; const hd = el('div', null, 'phHd'); hd.append(el('span', '📷 صور الزيارة' + (r.list.length ? ' (' + r.list.length + ')' : '')));
+  const ad = cbtn('＋ صور', 'ghost', () => phAdd(CCUR)); ad.style.cssText = 'width:auto;padding:6px 12px;font-size:14px'; hd.append(ad); B.append(hd);
+  if (!r.list.length) { B.append(el('div', 'لسه مفيش صور على العربية دي', 'muted')); return; }
+  const G = el('div', null, 'phGrid'); r.list.forEach(p => { const t = el('div', null, 'phT'); if (p.thumb) { const im = el('img'); im.src = p.thumb; im.alt = ''; t.append(im); } else t.append(document.createTextNode('📷'));
+    t.append(el('span', p.kind)); t.onclick = () => phView(no, p); G.append(t); }); B.append(G); }
+function phClose(){ $('phSheet').hidden = true; }
+$('phSheet') && ($('phSheet').onclick = e => { if (e.target.id === 'phSheet') phClose(); });
+function phAdd(j){ const P = $('phPanel'); P.textContent = ''; $('phSheet').hidden = false; let kind = (j.checks || {}).Delivery ? 'Delivery' : j.status === 'Request' ? 'Reception' : 'Work', F = [];
+  const hd = el('div'); hd.style.cssText = 'display:flex;justify-content:space-between;align-items:center'; const x = el('button', '✕'); x.type = 'button'; x.style.cssText = 'border:0;background:none;font-size:20px;color:var(--muted)'; x.onclick = phClose;
+  hd.append(el('b', '📷 صور — ' + j.client + ' · ' + j.car), x); P.append(hd);
+  const K = el('div', null, 'phKinds'); const drawK = () => { K.textContent = ''; PH_K.forEach(k => { const b = el('button', k[1]); b.type = 'button'; if (k[0] === kind) b.className = 'on'; b.onclick = () => { kind = k[0]; drawK(); }; K.append(b); }); }; drawK(); P.append(K);
+  const lb = el('label', '📷 صوّر أو اختار من الجاليري', 'btn ghost'), fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.hidden = true; lb.append(fi); lb.style.cssText = 'display:block;text-align:center';
+  const G = el('div', null, 'phGrid'); G.style.marginTop = '10px'; const note = el('input'); note.placeholder = 'ملاحظة (اختياري)'; note.style.cssText = 'margin-top:10px;width:100%';
+  const msg = el('div', '', 'muted'); msg.style.marginTop = '6px';
+  const sv = cbtn('حفظ الصور', '', async () => { if (!F.length) { msg.textContent = 'اختار صورة على الأقل'; return; } sv.disabled = true; msg.textContent = 'بيرفع ' + F.length + ' صور…';
+    try { await ops('jobPhotoAdd', { jobNo: j.jobNo, kind: kind, note: note.value, photos: F }); phClose(); phLoad(j.jobNo); } catch (e) { msg.textContent = clean(e.message); sv.disabled = false; } });
+  sv.style.marginTop = '10px';
+  fi.onchange = () => { const L = [...(fi.files || [])].slice(0, 20 - F.length); fi.value = ''; L.forEach(f => shrink(f, d => phThumb(f, th => { F.push({ data: d.data, mime: d.mime, thumb: th }); const t = el('div', null, 'phT'); if (th) { const im = el('img'); im.src = th; t.append(im); } G.append(t); msg.textContent = F.length + ' صور جاهزة'; }))); };
+  P.append(lb, G, note, msg, sv); }
+async function phView(no, p){ const P = $('phPanel'); P.textContent = ''; $('phSheet').hidden = false;
+  const hd = el('div'); hd.style.cssText = 'display:flex;justify-content:space-between;align-items:center'; const x = el('button', '✕'); x.type = 'button'; x.style.cssText = 'border:0;background:none;font-size:20px;color:var(--muted)'; x.onclick = phClose;
+  hd.append(el('b', p.kind + ' · ' + p.by + ' · ' + String(p.at).slice(8, 10) + '/' + String(p.at).slice(5, 7)), x); P.append(hd); if (p.note) P.append(el('div', p.note, 'muted'));
+  const box = el('div', 'بيحمّل الصورة…', 'muted'); box.style.marginTop = '10px'; P.append(box);
+  try { const r = await ops('jobPhotoGet', no, p.id); box.textContent = ''; const im = el('img'); im.src = 'data:' + r.mime + ';base64,' + r.b64; im.style.cssText = 'width:100%;border-radius:12px;display:block'; box.append(im); } catch (e) { box.textContent = clean(e.message); }
+  if (p.mine) { const d = cbtn('🗑 شيل الصورة دي', 'ghost', async () => { if (!confirm('تشيل الصورة؟')) return; try { await ops('jobPhotoDel', p.id); phClose(); phLoad(no); } catch (e) { alert(clean(e.message)); } }); d.style.marginTop = '10px'; P.append(d); } }
 /* 📋 «المطلوب» — tickets (21/12, Ismail «زى تيكت احترافيه… مش نوتفيكشين تتوه وسط الدوشه») */
 let TKV = 'open', TKL = [], TKCUR = null;
 async function tkCount(){ try { const L = await ops('taskList', {}); tkBadge((L || []).filter(t => t.kind !== 'Ask' && ((t.mine && t.status === 'Open') || (t.gave && t.status === 'Closing'))).length); } catch(e){} }
@@ -1150,7 +1192,8 @@ function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = 
   S.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))'; ST4.forEach((x, i) => S.append(el('div', x, i < idx ? 'done' : i === idx ? 'cur' : '')));
   const N = $('cjNow'); N.textContent = ''; const n = cNext(j);
   if (n[1]) N.append(cbtn(n[0], '', n[1])); else N.append(el('div', n[0], 'muted'));
-  let a = el('div', null, 'acts'); if (j.ops !== false) a.append(cbtn('+ مصروف', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const x = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(x); }));
+  let a = el('div', null, 'acts'); a.append(cbtn('📷 صور', 'ghost', () => phAdd(j)));   // 26/12: photos like an expense
+  if (j.ops !== false) a.append(cbtn('+ مصروف', 'ghost', async () => { TAB = 'exp'; $('tAtt').className = ''; $('tCar').className = ''; $('tExp').className = 'on'; show('main'); await xLoad(); const x = XJOBS.find(y => y.jobNo === j.jobNo) || j; xOpen(x); }));
   // ⋯ the side records: estimate · inspection · on the lift · QC (none of them holds the car)
   { const k = j.checks || {}; if (k.Reception || ['Request'].indexOf(j.status) < 0) {
     const box = el('div', null, 'acts'); box.style.cssText = 'grid-template-columns:1fr 1fr;margin-top:8px;display:none';
@@ -1160,6 +1203,7 @@ function cOpen(no){ const j = CJOBS.find(x => x.jobNo === no); if (!j) { CCUR = 
     const t = cbtn('⋯ مقايسة · فحص · مراجعة', 'ghost', () => { box.style.display = box.style.display === 'none' ? 'grid' : 'none'; }); t.style.cssText = 'margin-top:8px;font-size:14px';
     a.append(t); N.append(a, box); a = null; } }
   if (a) N.append(a); const mn = cMoney(j); if (mn) N.append(mn);
+  { const pb = el('div', null, 'phBox'); pb.id = 'phBox'; N.append(pb); phLoad(j.jobNo); }
   if (j.canBudget) { const w = el('div'); w.style.cssText = 'margin-top:10px;display:grid;gap:6px';
     const lab = (t, id) => { const l = el('label', t); l.htmlFor = id; return l; };
     const qi = el('input'); qi.id = 'cjQuote'; qi.inputMode = 'decimal'; qi.value = j.quote || ''; qi.placeholder = 'مثلاً 30000';
