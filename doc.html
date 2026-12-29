@@ -45,10 +45,10 @@ iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:10px;ba
 </div>
 <script>
 // the system moved to its own server: once Google answers «moved», calls go there (remembered on this device)
-function srvGet(){ try { return localStorage.getItem('lvms_srv') || ''; } catch(e){ return ''; } }
+function srvGet(){ try { return (localStorage.getItem('lvms_srv') || '').replace(/^https:\/\/luxury-vms-ops\.onrender\.com/, 'https://ops.luxury-vms.com'); } catch(e){ return ''; } }   // 29/12: onrender.com is blocked in Egypt → our own domain
 function moved(j){ if (!j || !j.moved) return false; const base = String(j.moved).replace(/\/(hr\/)?exec$/, ''); if (!/^https:\/\//.test(base) || base + '/exec' === OPS) return false;
   try { localStorage.setItem('lvms_srv', base); } catch(e){} OPS = base + '/exec'; return true; }
-let OPS = (srvGet() || 'https://luxury-vms-ops.onrender.com') + '/exec';
+let OPS = (srvGet() || 'https://ops.luxury-vms.com') + '/exec';
 const $ = id => document.getElementById(id);
 let FILE = null, URLX = null;
 function msg(t, err){ $('msg').textContent = t; $('msg').className = 'msg' + (err ? ' err' : ''); }

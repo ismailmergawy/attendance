@@ -36,10 +36,10 @@ button:disabled{opacity:.6}
 <script src="push.js"></script>
 <script>
 // the system moved to its own server: once Google answers «moved», calls go there (remembered on this device)
-function srvGet(){ try { return localStorage.getItem('lvms_srv') || ''; } catch(e){ return ''; } }
+function srvGet(){ try { return (localStorage.getItem('lvms_srv') || '').replace(/^https:\/\/luxury-vms-ops\.onrender\.com/, 'https://ops.luxury-vms.com'); } catch(e){ return ''; } }   // 29/12: onrender.com is blocked in Egypt → our own domain
 function moved(j){ if (!j || !j.moved) return false; const base = String(j.moved).replace(/\/(hr\/)?exec$/, ''); if (!/^https:\/\//.test(base) || base + '/exec' === OPS) return false;
   try { localStorage.setItem('lvms_srv', base); } catch(e){} OPS = base + '/exec'; return true; }
-let OPS = (srvGet() || 'https://luxury-vms-ops.onrender.com') + '/exec';
+let OPS = (srvGet() || 'https://ops.luxury-vms.com') + '/exec';
 let PIN = null; try { PIN = localStorage.getItem('alertsPin'); } catch (e) {}
 const $ = id => document.getElementById(id), B = $('body'), M = $('msg');
 const say = (t, bad) => { M.className = 'msg ' + (bad ? 'err' : 'ok'); M.textContent = t; };
