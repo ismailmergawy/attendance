@@ -1344,8 +1344,10 @@ function qrDraw(){ if (QR.dl) return qdDraw(); const S = $('qrStep'), st = QR.st
     inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; csay('qrMsg', 'بيجهّز الصورة…');
       shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; QR.st++; qrDraw(); }); };
     // 23/12 (Ismail «يقدروا يرفعوا من الجالارى»): the same photo can come from the gallery
-    const gl = el('label', '🖼 من الجاليري', 'btn ghost'), gi = el('input'); gi.type = 'file'; gi.accept = 'image/*'; gi.hidden = true; gl.append(gi); gl.style.cssText = 'display:block;text-align:center;margin-top:8px';
-    gi.onchange = () => { const f = gi.files && gi.files[0]; if (!f) return; csay('qrMsg', 'بيجهّز الصورة…'); shrink(f, (d, url) => { QR.ph[st] = d; QR.url[st] = url; QR.st++; qrDraw(); }); };
+    // 29/12 (Ismail «مفيش سليكت لكذا صوره»): pick several from the gallery at once — they fill this step and the ones after it, in order
+    const gl = el('label', '🖼 من الجاليري (تقدر تختار كذا صورة)', 'btn ghost'), gi = el('input'); gi.type = 'file'; gi.accept = 'image/*'; gi.multiple = true; gi.hidden = true; gl.append(gi); gl.style.cssText = 'display:block;text-align:center;margin-top:8px';
+    gi.onchange = () => { const L = [...(gi.files || [])].slice(0, NP - st); gi.value = ''; if (!L.length) return; csay('qrMsg', 'بيجهّز ' + (L.length > 1 ? L.length + ' صور' : 'الصورة') + '…'); let left = L.length;
+      L.forEach((f, i) => shrink(f, (d, url) => { QR.ph[st + i] = d; QR.url[st + i] = url; if (--left === 0) { QR.st = st + L.length; qrDraw(); } })); };
     S.append(lb, gl); if (QR.url[st]) S.append(cbtn('التالي ←', '', () => { QR.st++; qrDraw(); }));
     if (back) S.append(back); return; }
   if (st === NP) { S.append(el('div', '🔢', 'ico'), el('h2', 'عداد الكيلومترات'));
