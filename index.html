@@ -1169,7 +1169,7 @@ function rCard(x){ const c = el('div', null, 'card'); c.style.cssText = 'display
       sm.textContent = '✓ من الإيصال: ' + R.lines.length + ' بنود' + (R.gross > R.paid + 1 ? ' — الخصم ' + money(R.gross - R.paid) + ' اتوزع' : '') + '. راجعهم على الصورة.' + (R.warn ? ' ⚠️ ' + R.warn : ''); if (R.warn) sm.style.color = '#b4541a'; }
     catch(e){ sm.textContent = clean(e.message); sm.style.color = '#b4541a'; } };
   sp.append(el('div', 'مجموع السطور لازم يساوي ' + money(x.cost), 'muted'), sm, rows, cbtn('+ سطر', 'ghost', () => addRow()), ...(x.receipt ? [cbtn('🤖 املاه من الإيصال', 'ghost', rScan)] : []), spGo);
-  a.append(ok, cbtn('✏️ تعديل', 'ghost', () => { ed.hidden = !ed.hidden; vd.hidden = sp.hidden = true; }), cbtn('✂️ قسّم', 'ghost', () => { sp.hidden = !sp.hidden; ed.hidden = vd.hidden = true; if (!sp.hidden && !scanned) rScan(); }), cbtn('🗑', 'ghost', () => { vd.hidden = !vd.hidden; ed.hidden = sp.hidden = true; }));
+  a.append(ok, cbtn('✏️ تعديل', 'ghost', () => { ed.hidden = !ed.hidden; vd.hidden = sp.hidden = true; }), cbtn('✂️ قسّم', 'ghost', () => { sp.hidden = !sp.hidden; ed.hidden = vd.hidden = true; if (!sp.hidden && !scanned) rScan(); }), ...(RV && RV.canVoid ? [cbtn('🗑', 'ghost', () => { vd.hidden = !vd.hidden; ed.hidden = sp.hidden = true; })] : []));
   ok.hidden = true;   // approving is Ismail's alone (from the admin pages) — 5/12
   [...a.children].forEach((b, i) => b.style.cssText = 'width:auto;margin:0;padding:10px 8px;flex:' + (i ? '1 1 0' : '2 1 0'));
   c.append(a, ed, sp, vd, m); return c; }
