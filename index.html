@@ -317,7 +317,7 @@ li:last-child{border-bottom:0}
       <textarea id="rReason"></textarea>
       <div id="fileBox" hidden><label for="rFile">صورة الشهادة الطبية</label><input type="file" id="rFile" accept="image/*,application/pdf"></div>
       <button class="btn" id="rSend">ابعت الطلب</button>
-      <div class="msg" id="rMsg"></div>
+      <div class="msg" id="reqMsg"></div>
     </div>
 
     <div class="card">
@@ -536,7 +536,7 @@ function readFile(f){ return new Promise((res, rej) => { if (!f) return res(null
 
 $('rSend').onclick = async () => {
   const q = {type:$('rType').value, from:$('rFrom').value, to:$('rTo').value, time:$('rTime').value, reason:$('rReason').value.trim()};
-  const m = $('rMsg'); m.className = 'msg';
+  const m = $('reqMsg'); m.className = 'msg';
   if (q.type === 'Advance') {   // advances go through the Operations system (it writes the request in the HR sheet)
     if (!(Number($('aAmt').value) > 0)) { m.className = 'msg err'; m.textContent = 'اكتب مبلغ السلفة'; return; }
     if (!q.reason) { m.className = 'msg err'; m.textContent = 'اكتب سبب السلفة'; return; }
@@ -708,7 +708,8 @@ async function tkOpen(id){ let t; try { t = await ops('taskGet', id); } catch(e)
   P.append(tl); }
 /* 📋 «المطلوب منك» — what the system expects from this person, with the deadline (late in red) */
 let DUTY_T = 0; async function dutyLoad(force){ if (!force && Date.now() - DUTY_T < 60000) return; DUTY_T = Date.now(); tkCount(); const B = $('dutyBox'); if (!B) return;
-  let r; try { r = await ops('myDuties'); } catch (e) { return; } r.list = r.list.filter(d => !/^task:/.test(d.link) || /^❓/.test(d.what)); B.textContent = '';   // 21/12: 📌 orders live in the «📋 المطلوب» tab now if (!r.list.length) { B.hidden = true; return; }
+  let r; try { r = await ops('myDuties'); } catch (e) { return; } r.list = r.list.filter(d => !/^task:/.test(d.link) || /^❓/.test(d.what)); B.textContent = '';   // 21/12: 📌 orders live in the «📋 المطلوب» tab now
+  if (!r.list.length) { B.hidden = true; return; }
   const late = r.list.filter(d => d.late).length, h = el('div'); h.style.cssText = 'display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px'; h.append(el('span', '📋 المطلوب منك (' + r.list.length + ')'), el('span', late ? '🔴 ' + late + ' متأخر' : '✓ في الميعاد')); B.append(h);
   if (r.week && r.week.closed) { const w = r.week; B.append(el('div', 'آخر 7 أيام: قفلت ' + w.closed + ' · ' + w.onPct + '% في الميعاد · متوسط ' + (w.avgH < 1 ? 'أقل من ساعة' : w.avgH + ' ساعة'), 'muted')); }
   r.list.slice(0, 6).forEach(d => { const row = el('div'); row.onclick = () => dutyGo(d.link); row.style.cssText = 'cursor:pointer;padding:6px 0;border-top:1px solid rgba(128,128,128,.2);' + (d.late ? 'color:#C0392B' : ''); row.append(el('div', d.what), el('div', (d.late ? 'متأخر — كان ' : 'قبل ') + d.due.slice(5).replace('-', '/').replace(' 00:00', ''), 'muted')); B.append(row); });
@@ -1423,7 +1424,8 @@ function qn(t){ return String(t||'').toLowerCase().replace(/[ً-ْـ]/g,'').repl
 [['cJobs', '#cJobs > .card'], ['rList', '#rList > .card']].forEach(([id, sel]) => { const box = $(id); if (!box) return;
   const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = '🔍 بحث (عميل، عربية، Job No، بند…)'; inp.style.margin = '0 0 6px'; box.before(inp);
   const apply = () => { const q = qn(inp.value).split(/\s+/).filter(Boolean);
-    if (id === 'cJobs' && (q.length > 0) !== !!window.CSEARCH) { window.CSEARCH = q.length > 0; cRender(); return; }   // a search looks in both tabs document.querySelectorAll(sel).forEach(c => { c.hidden = q.length > 0 && !q.every(w => qn(c.textContent).includes(w)); });
+    if (id === 'cJobs' && (q.length > 0) !== !!window.CSEARCH) { window.CSEARCH = q.length > 0; cRender(); return; }   // a search looks in both tabs
+    document.querySelectorAll(sel).forEach(c => { c.hidden = q.length > 0 && !q.every(w => qn(c.textContent).includes(w)); });
     if (id === 'cJobs') document.querySelectorAll('#cJobs > .grp').forEach(g => { g.hidden = q.length > 0; }); };
   inp.oninput = apply; new MutationObserver(apply).observe(box, { childList: true }); });
 // 💬 «اسأل» — help chat: answers «how do I …» from the manual; shows after login, floating at the bottom
